@@ -1,4 +1,6 @@
-## [Unreleased]
+## [1.1.10] - 2026-11-30
+
+**Compatibility note:** This version is compatible only with **Moodle 4.5**.
 
 ### 🔧 Changed
 
