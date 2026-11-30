@@ -1,3 +1,10 @@
+## [Unreleased]
+
+### 🔧 Changed
+
+- SOCIALCERT-PRIV-002: the privacy declaration of each external destination now states who is responsible for the data, how long it is kept and the channel to ask for access or erasure, in the seven language packs. Datacurso AI service: Data Curso LLC processes the data on behalf of the site; the service does not store the request text, its logs are deleted on every service update, the language model provider keeps logs for about 55 days and does not train on them, and the credit consumption linked to the user pseudonym is kept while the site license exists; access and erasure through Datacurso support. LinkedIn: LinkedIn is the controller of what the user adds to the profile and keeps it while the user keeps it there; access and erasure through the LinkedIn privacy policy (`tests/privacy_provider_test.php`)
+- The user identifier declared for the Datacurso AI service is the site-scoped pseudonym that the Datacurso AI Provider sends in place of the Moodle user ID, no longer described as the numeric user identifier
+
 ## [1.1.9] - 2026-11-12
 
 **Compatibility note:** This version is compatible only with **Moodle 4.5**.
