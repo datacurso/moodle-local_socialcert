@@ -14,7 +14,7 @@ The plugin does not modify *Custom certificate*: it adds its own panel at the en
 * **Warns when the published link will not be verifiable** by a third party, so administrators can review the verification settings of the site and of the activity.
 * **Own capabilities** to restrict the share panel and the AI assistant by role.
 * **Event logging** of every share and every AI generation, so the use of the assistant is traceable in the logs of the site.
-* Complies with the Moodle privacy API: no personal data is stored by the plugin, and the data sent to the Datacurso AI service and to LinkedIn is declared in the privacy registry.
+* Complies with the Moodle privacy API: no personal data is stored by the plugin, and the data sent to the Datacurso AI service and to LinkedIn is declared in the privacy registry, with who is responsible for it, how long it is kept and where to ask for access or erasure.
 * Languages: English, Spanish, German, French, Portuguese, Indonesian and Russian.
 
 ---
