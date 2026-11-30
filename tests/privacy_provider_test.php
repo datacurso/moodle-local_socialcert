@@ -135,6 +135,65 @@ final class privacy_provider_test extends \advanced_testcase {
     }
 
     /**
+     * External destinations declared by the plugin, with the summary string of each one.
+     *
+     * @return array[] Destination name and the identifier of its summary string.
+     */
+    public static function external_destination_provider(): array {
+        return [
+            'Datacurso AI service' => ['datacurso_ai_service', 'privacy:metadata:aiservice'],
+            'LinkedIn' => ['linkedin.com', 'privacy:metadata:linkedin'],
+        ];
+    }
+
+    /**
+     * SOCIALCERT-PRIV-002: each external destination states who is responsible for the data, how
+     * long it is kept and through which channel a person can ask for access or erasure.
+     *
+     * @dataProvider external_destination_provider
+     * @param string $name The name of the external location.
+     * @param string $summary The identifier of its summary string.
+     */
+    public function test_external_destination_declares_controller_retention_and_rights_channel(
+        string $name,
+        string $summary
+    ): void {
+        $declared = array_map(
+            static fn($item) => $item->get_name(),
+            $this->get_external_locations($this->get_metadata_collection())
+        );
+        $this->assertContains($name, $declared, "The destination {$name} must be declared.");
+
+        $text = strtolower(get_string($summary, 'local_socialcert'));
+        $this->assertMatchesRegularExpression(
+            '/controller|on behalf of/',
+            $text,
+            "The declaration of {$name} must say who is responsible for the data."
+        );
+        $this->assertMatchesRegularExpression(
+            '/kept|retain|retention/',
+            $text,
+            "The declaration of {$name} must say how long the data is kept."
+        );
+        $this->assertMatchesRegularExpression(
+            '/(access|erasure).*https:\/\/|https:\/\/.*(access|erasure)/',
+            $text,
+            "The declaration of {$name} must give the channel to ask for access or erasure."
+        );
+    }
+
+    /**
+     * SOCIALCERT-PRIV-002: the user identifier declared for the Datacurso AI service matches what the
+     * provider transport sends, a site-scoped pseudonym, and not the Moodle user id.
+     */
+    public function test_ai_service_user_identifier_is_declared_as_a_pseudonym(): void {
+        $text = strtolower(get_string('privacy:metadata:aiservice:userid', 'local_socialcert'));
+        $this->assertStringContainsString('pseudonym', $text);
+        $this->assertStringNotContainsString('numeric identifier', $text);
+    }
+
+
+    /**
      * Fetch the privacy metadata collection declared by the plugin.
      *
      * @return collection The declared metadata.
