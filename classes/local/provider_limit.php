@@ -20,10 +20,12 @@ namespace local_socialcert\local;
  * Reads the usage limit the Datacurso AI provider applies to this plugin.
  *
  * Since 1.1.8 the plugin applies no usage limit of its own: every generation of the AI assistant
- * spends credits of the provider licence, and the only ceiling is the per plugin limit of the
- * provider, which an administrator enables in the provider configuration and the provider service
- * enforces per user. The settings page and the security check read that limit through this class
- * so both report the same state, taken from the provider API and never from its raw configuration.
+ * spends credits of the provider licence, and the ceilings are the per plugin limits of the
+ * provider, which an administrator enables on the plugin settings page of the provider. There are
+ * two: the credit limit, which the provider service enforces once the AI has answered, and the
+ * request limit, which the provider enforces in Moodle under a lock before the request leaves, so
+ * simultaneous requests of one user cannot exceed it. The settings page and the security check
+ * read both through this class so they report the same state, taken from the provider API.
  *
  * @package    local_socialcert
  * @copyright  2026 Datacurso
@@ -32,6 +34,18 @@ namespace local_socialcert\local;
 final class provider_limit {
     /** @var string Service identifier of this plugin in the provider. */
     public const SERVICE = 'local_socialcert';
+
+    /** @var string The assistant cannot spend credits, so no limit is needed. */
+    public const STATE_ASSISTANT_OFF = 'assistantoff';
+
+    /** @var string The assistant is on and the request limit is on. */
+    public const STATE_PROTECTED = 'protected';
+
+    /** @var string The assistant is on, only the credit limit is on: simultaneous requests can exceed it. */
+    public const STATE_CREDIT_ONLY = 'creditonly';
+
+    /** @var string The assistant is on and no limit is on. */
+    public const STATE_UNPROTECTED = 'unprotected';
 
     /**
      * Returns the active limit of the provider for this plugin, or null when none applies.
@@ -56,6 +70,65 @@ final class provider_limit {
             'limit' => (int) $headers['X-RateLimit-Limit'],
             'windowseconds' => (int) $headers['X-RateLimit-WindowSeconds'],
         ];
+    }
+
+    /**
+     * Returns the request limit the provider applies to this plugin, or null when none applies.
+     *
+     * The limit exists only in providers that count requests before sending them and only for the
+     * services they support, so an older provider, an unsupported service and a disabled limit are
+     * all reported as "no request limit".
+     *
+     * @return array|null Requests per user (key limit) and window in seconds (key windowseconds), or null.
+     */
+    public static function get_request_limit(): ?array {
+        $classes = [
+            \aiprovider_datacurso\local\request_limiter::class,
+            \aiprovider_datacurso\local\limit_settings::class,
+        ];
+        foreach ($classes as $class) {
+            if (!class_exists($class)) {
+                return null;
+            }
+        }
+
+        if (!\aiprovider_datacurso\local\request_limiter::is_supported(self::SERVICE)) {
+            return null;
+        }
+
+        $settings = \aiprovider_datacurso\local\limit_settings::get_request_settings(self::SERVICE);
+        if (empty($settings['enable']) || (int) $settings['limit'] < 1) {
+            return null;
+        }
+
+        return [
+            'limit' => (int) $settings['limit'],
+            'windowseconds' => \aiprovider_datacurso\local\limit_settings::window_seconds(
+                (int) $settings['windowvalue'],
+                (string) $settings['windowunit']
+            ),
+        ];
+    }
+
+    /**
+     * Reads the state of the limits in one place, so the settings notice and the security check agree.
+     *
+     * @return array Keys state (one of the STATE_ constants), credit (limit or null), request (limit or null).
+     */
+    public static function get_state(): array {
+        $credit = self::get();
+        $request = self::get_request_limit();
+
+        $state = self::STATE_UNPROTECTED;
+        if (!self::is_assistant_on()) {
+            $state = self::STATE_ASSISTANT_OFF;
+        } else if ($request !== null) {
+            $state = self::STATE_PROTECTED;
+        } else if ($credit !== null) {
+            $state = self::STATE_CREDIT_ONLY;
+        }
+
+        return ['state' => $state, 'credit' => $credit, 'request' => $request];
     }
 
     /**
@@ -90,11 +163,11 @@ final class provider_limit {
     }
 
     /**
-     * Page of the provider where an administrator enables the limit.
+     * Page of the provider where an administrator enables the limits of this plugin.
      *
      * @return \moodle_url
      */
     public static function get_configuration_url(): \moodle_url {
-        return new \moodle_url('/ai/provider/datacurso/admin/report_sections.php', ['tab' => 'config']);
+        return new \moodle_url('/ai/provider/datacurso/admin/plugin_settings.php', ['component' => self::SERVICE]);
     }
 }

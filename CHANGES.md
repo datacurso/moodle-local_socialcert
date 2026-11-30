@@ -1,3 +1,15 @@
+## [Unreleased]
+
+### 🔧 Changed
+
+- The settings notice **Usage limit of the AI assistant** and the security check **Usage limit of the Share Certificate AI assistant** report the per user request limit of the Datacurso AI Provider as well as its credit limit. While the assistant is on: green (OK) when the request limit is on, naming both limits when both are on; amber (warning) when only the credit limit is on, because simultaneous requests can exceed it; red (error) when neither is on. The strings are translated in the seven language packs (`tests/plugin_compliance_test.php`, `tests/check/providerratelimit_test.php`)
+- The links of the notice and of the check point to the plugin settings page of this plugin in the provider (`plugin_settings.php?component=local_socialcert`), since the provider removed its Configuration tab
+- Requires `aiprovider_datacurso` 2026113000, the provider version that adds the request limit and the plugin settings page
+
+### 🛡️ Fixed
+
+- SOCIALCERT-SEC-002-RESIDUAL-001: simultaneous requests of one student could exceed the credit limit, because the remote service counts credits only after the AI answers. The provider now enforces a per user request limit in Moodle, under a lock, before the request leaves; this plugin reads it through `provider_limit::get_request_limit()` (`tests/provider_limit_test.php`) and asks the administrator to enable it. The plugin still applies no limit of its own (`tests/external_ai_helper_no_local_limit_test.php`)
+
 ## [1.1.9] - 2026-11-12
 
 **Compatibility note:** This version is compatible only with **Moodle 4.5**.
