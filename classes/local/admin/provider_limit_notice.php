@@ -22,11 +22,12 @@ use local_socialcert\local\provider_limit;
  * Settings page notice that tells whether the provider usage limit protects the AI credits.
  *
  * It is a description, not a stored setting: it renders the current state of the provider limit
- * every time the page is shown, red with a link to the provider configuration when the limit is
- * off, green with the limit when it is on, and an informational note while the assistant is off
- * (no credit can be spent, so neither alarm nor approval applies). It sits right above the switch
- * of the assistant, so an administrator cannot enable the assistant without seeing it. The
- * security check of the plugin reports the same three states.
+ * every time the page is shown: green with the limits when the request limit is on, amber when
+ * only the credit limit is on (simultaneous requests can exceed it), red when neither is on, each
+ * with a link to the provider settings of this plugin, and an informational note while the
+ * assistant is off (no credit can be spent, so neither alarm nor approval applies). It sits right
+ * above the switch of the assistant, so an administrator cannot enable the assistant without
+ * seeing it. The security check of the plugin reports the same states.
  *
  * @package    local_socialcert
  * @copyright  2026 Datacurso
@@ -54,16 +55,22 @@ class provider_limit_notice extends \admin_setting_description {
     public function output_html($data, $query = '') {
         global $OUTPUT;
 
-        $limit = provider_limit::get();
+        $limits = provider_limit::get_state();
         $alert = [
-            'assistantoff' => !provider_limit::is_assistant_on(),
-            'active' => $limit !== null,
+            'assistantoff' => $limits['state'] === provider_limit::STATE_ASSISTANT_OFF,
+            'protected' => $limits['state'] === provider_limit::STATE_PROTECTED,
+            'creditonly' => $limits['state'] === provider_limit::STATE_CREDIT_ONLY,
             'configurl' => provider_limit::get_configuration_url()->out(false),
         ];
-        if ($limit !== null) {
-            $described = provider_limit::describe($limit);
-            $alert['limit'] = $described->limit;
-            $alert['window'] = $described->window;
+        if ($limits['request'] !== null) {
+            $described = provider_limit::describe($limits['request']);
+            $alert['requestlimit'] = $described->limit;
+            $alert['requestwindow'] = $described->window;
+        }
+        if ($limits['credit'] !== null) {
+            $described = provider_limit::describe($limits['credit']);
+            $alert['creditlimit'] = $described->limit;
+            $alert['creditwindow'] = $described->window;
         }
 
         $context = new \stdClass();

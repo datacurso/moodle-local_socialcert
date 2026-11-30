@@ -32,5 +32,5 @@ $plugin->maturity = MATURITY_STABLE;
 $plugin->supported = [405, 405];
 $plugin->dependencies = [
     'mod_customcert' => 2024042212,
-    'aiprovider_datacurso' => 2026110400,
+    'aiprovider_datacurso' => 2026113000,
 ];

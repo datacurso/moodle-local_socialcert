@@ -24,8 +24,10 @@ use local_socialcert\local\provider_limit;
  * Security check: the AI assistant must not be able to spend credits without a usage limit.
  *
  * The plugin applies no usage limit of its own, so the check reads the per plugin limit of the
- * Datacurso AI provider. It reports an error when the assistant is on and that limit is off, and
- * is listed in Site administration > Reports > Security checks through lib.php.
+ * Datacurso AI provider. While the assistant is on it reports OK when the provider request limit is
+ * on, a warning when only the credit limit is on (simultaneous requests can exceed it, because the
+ * credits are counted after the AI answers) and an error when neither is on. It is listed in
+ * Site administration > Reports > Security checks through lib.php.
  *
  * @package    local_socialcert
  * @copyright  2026 Datacurso
@@ -42,7 +44,7 @@ class providerratelimit extends check {
     }
 
     /**
-     * Link to the provider page where the limit is enabled.
+     * Link to the provider page where the limits of this plugin are enabled.
      *
      * @return \action_link|null
      */
@@ -60,20 +62,39 @@ class providerratelimit extends check {
      */
     public function get_result(): result {
         $details = get_string('checkproviderratelimit_details', 'local_socialcert');
+        $limits = provider_limit::get_state();
+        $state = $limits['state'];
 
-        if (!provider_limit::is_assistant_on()) {
+        if ($state === provider_limit::STATE_ASSISTANT_OFF) {
             return new result(result::OK, get_string('checkproviderratelimit_assistantoff', 'local_socialcert'), $details);
         }
-
-        $limit = provider_limit::get();
-        if ($limit === null) {
+        if ($state === provider_limit::STATE_UNPROTECTED) {
             return new result(result::ERROR, get_string('checkproviderratelimit_error', 'local_socialcert'), $details);
         }
+        if ($state === provider_limit::STATE_CREDIT_ONLY) {
+            return new result(result::WARNING, get_string('checkproviderratelimit_creditonly', 'local_socialcert'), $details);
+        }
 
-        return new result(
-            result::OK,
-            get_string('providerlimit_active', 'local_socialcert', provider_limit::describe($limit)),
-            $details
+        return new result(result::OK, $this->describe_limits($limits), $details);
+    }
+
+    /**
+     * Summary that names the request limit and, when it is on too, the credit limit.
+     *
+     * @param array $limits Result of provider_limit::get_state() in the protected state.
+     * @return string
+     */
+    private function describe_limits(array $limits): string {
+        $summary = get_string(
+            'providerlimit_requests_active',
+            'local_socialcert',
+            provider_limit::describe($limits['request'])
         );
+        if ($limits['credit'] === null) {
+            return $summary;
+        }
+
+        $credit = get_string('providerlimit_active', 'local_socialcert', provider_limit::describe($limits['credit']));
+        return $summary . ' ' . $credit;
     }
 }

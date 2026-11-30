@@ -2,8 +2,15 @@
 
 ### 🔧 Changed
 
+- The settings notice **Usage limit of the AI assistant** and the security check **Usage limit of the Share Certificate AI assistant** report the per user request limit of the Datacurso AI Provider as well as its credit limit. While the assistant is on: green (OK) when the request limit is on, naming both limits when both are on; amber (warning) when only the credit limit is on, because simultaneous requests can exceed it; red (error) when neither is on. The strings are translated in the seven language packs (`tests/plugin_compliance_test.php`, `tests/check/providerratelimit_test.php`)
+- The links of the notice and of the check point to the plugin settings page of this plugin in the provider (`plugin_settings.php?component=local_socialcert`), since the provider removed its Configuration tab
+- Requires `aiprovider_datacurso` 2026113000, the provider version that adds the request limit and the plugin settings page
 - SOCIALCERT-PRIV-002: the privacy declaration of each external destination now states who is responsible for the data, how long it is kept and the channel to ask for access or erasure, in the seven language packs. Datacurso AI service: Data Curso LLC processes the data on behalf of the site; the service does not store the request text, its logs are deleted on every service update, the language model provider keeps logs for about 55 days and does not train on them, and the credit consumption linked to the user pseudonym is kept while the site license exists; access and erasure through Datacurso support. LinkedIn: LinkedIn is the controller of what the user adds to the profile and keeps it while the user keeps it there; access and erasure through the LinkedIn privacy policy (`tests/privacy_provider_test.php`)
 - The user identifier declared for the Datacurso AI service is the site-scoped pseudonym that the Datacurso AI Provider sends in place of the Moodle user ID, no longer described as the numeric user identifier
+
+### 🛡️ Fixed
+
+- SOCIALCERT-SEC-002-RESIDUAL-001: simultaneous requests of one student could exceed the credit limit, because the remote service counts credits only after the AI answers. The provider now enforces a per user request limit in Moodle, under a lock, before the request leaves; this plugin reads it through `provider_limit::get_request_limit()` (`tests/provider_limit_test.php`) and asks the administrator to enable it. The plugin still applies no limit of its own (`tests/external_ai_helper_no_local_limit_test.php`)
 
 ## [1.1.9] - 2026-11-12
 
