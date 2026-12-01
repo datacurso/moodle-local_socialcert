@@ -1,3 +1,11 @@
+## [1.2.4-wp] - 2026-12-01
+
+**Compatibility note:** This version is compatible only with **Moodle Workplace 4.5**.
+
+### 🔧 Changed
+
+- When the Datacurso AI provider is disabled, the assistant card tells the learner that the AI assistant is not available because the provider is disabled on the site and asks them to contact the site administrator, instead of the generic "try again later" message. The web service `local_socialcert_get_ai_response` returns the new string `errorproviderdisabled` with the code `providerdisabled`, also when the provider is disabled for the tenant of the user (`providerdisabled_tenant`), translated in the seven language packs (`tests/external_ai_helper_test.php`)
+
 ## [1.2.3-wp] - 2026-11-30
 
 **Compatibility note:** This version is compatible only with **Moodle Workplace 4.5**.
