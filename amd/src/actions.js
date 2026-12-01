@@ -687,6 +687,11 @@ function ai_response(socialmedia, errorarray, cmid) {
         if (response.errorcode === 'error_ratelimit_exceeded' && response.message) {
           return resolve({fulltext: response.message, done: false, plugintext: false});
         }
+        // A disabled provider comes with the plugin's own message for the learner (contact the
+        // site administrator), which says more than the generic fallback.
+        if (response.errorcode === 'providerdisabled' && response.message) {
+          return resolve({fulltext: response.message, done: false, plugintext: true});
+        }
         // Plugin owned lang string (credits / license / generic): may contain the shop link.
         const errormsg = mapErrorToLangKey(response.errorcode, response.message, errorarray);
         return resolve({fulltext: errormsg, done: false, plugintext: true});
