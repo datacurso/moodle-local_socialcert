@@ -26,8 +26,12 @@ use core_privacy\local\metadata\collection;
  * also declares the metadata provider with one external location per destination:
  *
  * - The Datacurso AI service, which receives the certificate, course and organization names, the
- *   numeric user identifier and the site data needed to authorise the request.
+ *   site-scoped user pseudonym computed by the Datacurso AI Provider and the site data needed to
+ *   authorise the request.
  * - LinkedIn, which receives the credential data when the user activates the share button.
+ *
+ * Each destination summary states who is responsible for the data, how long it is kept and the
+ * channel to ask for access or erasure (Mindfree SOCIALCERT-PRIV-002).
  *
  * No request provider is needed because there is no locally stored data to export or delete.
  *
