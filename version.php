@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_socialcert';
-$plugin->release = '2.0.1';
-$plugin->version = 2026113001;
+$plugin->release = '2.0.2';
+$plugin->version = 2026120101;
 $plugin->requires = 2025041400;
 $plugin->maturity = MATURITY_STABLE;
 $plugin->supported = [500, 503];

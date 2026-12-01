@@ -52,6 +52,7 @@ $string['description'] = 'Permite al usuario compartir su certificado directamen
 $string['errorcredits'] = 'Créditos de IA insuficientes. Visita <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Administrar créditos</a> en la tienda de Datacurso para asignar o comprar más créditos. O contacta a tu administrador.';
 $string['errorgeneric'] = 'Se produjo un error al generar el contenido. Por favor, inténtalo de nuevo más tarde.';
 $string['errorlicense'] = 'Tu licencia no está autorizada para realizar esta solicitud. Administra tus licencias y créditos en <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Administrar créditos</a> en la tienda de Datacurso.';
+$string['errorproviderdisabled'] = 'El asistente de IA no está disponible porque el proveedor de IA de Datacurso está deshabilitado en este sitio. Por favor, contacta al administrador del sitio.';
 $string['eventaitextgenerated'] = 'Texto de publicación generado con IA';
 $string['eventcertificateshared'] = 'Certificado compartido en una red social';
 $string['generating'] = 'Generando…';
