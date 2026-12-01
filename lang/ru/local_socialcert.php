@@ -48,6 +48,7 @@ $string['description'] = 'Позволяет пользователю подел
 $string['errorcredits'] = 'Недостаточно кредитов ИИ. Перейдите в раздел <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Управление кредитами</a> в магазине Datacurso, чтобы выделить или приобрести больше кредитов. Или свяжитесь с вашим администратором.';
 $string['errorgeneric'] = 'При создании контента произошла ошибка. Пожалуйста, попробуйте позже.';
 $string['errorlicense'] = 'Ваша лицензия не имеет права выполнять этот запрос. Управляйте своими лицензиями и кредитами в разделе <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Управление кредитами</a> в магазине Datacurso.';
+$string['errorproviderdisabled'] = 'Помощник ИИ недоступен, так как поставщик ИИ Datacurso отключён на этом сайте. Обратитесь к администратору сайта.';
 $string['eventaitextgenerated'] = 'Текст публикации создан с помощью ИИ';
 $string['eventcertificateshared'] = 'Сертификат опубликован в социальной сети';
 $string['generating'] = 'Генерация…';

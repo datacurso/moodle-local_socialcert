@@ -48,6 +48,7 @@ $string['description'] = 'Allows the user to share their certificate directly on
 $string['errorcredits'] = 'Insufficient AI credits. Please visit <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Manage Credits</a> in the Datacurso Shop to allocate or purchase more credits. Or contact your administrator.';
 $string['errorgeneric'] = 'An error occurred while generating the content. Please try again later.';
 $string['errorlicense'] = 'Your license is not allowed to perform this request. Please manage your licenses and credits in <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Manage Credits</a> in the Datacurso Shop.';
+$string['errorproviderdisabled'] = 'The AI assistant is not available because the Datacurso AI provider is disabled on this site. Please contact the site administrator.';
 $string['eventaitextgenerated'] = 'AI post text generated';
 $string['eventcertificateshared'] = 'Certificate shared on a social network';
 $string['generating'] = 'Generating…';
