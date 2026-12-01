@@ -206,6 +206,12 @@ class ai_helper extends external_api {
                 if (in_array($e->module, self::TRUSTED_MESSAGE_COMPONENTS, true)) {
                     $result['message'] = $e->getMessage();
                 }
+
+                // The provider message for a disabled provider names an administration path the
+                // learner cannot use, so the learner gets a message written for them instead.
+                if ($e->errorcode === 'providerdisabled') {
+                    $result['message'] = get_string('errorproviderdisabled', 'local_socialcert');
+                }
             }
 
             return $result;
