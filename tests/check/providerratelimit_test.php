@@ -17,6 +17,11 @@
 namespace local_socialcert\check;
 
 use core\check\result;
+use local_socialcert\fixtures\provider_limits;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../fixtures/provider_limits.php');
 
 /**
  * Tests for the security check that reports the usage limit of the AI assistant.
@@ -54,13 +59,25 @@ final class providerratelimit_test extends \advanced_testcase {
      * @return void
      */
     private function set_provider_limit(int $enabled, int $limit = 3, int $hours = 1): void {
-        set_config('ratelimit_local_socialcert_enable', $enabled, 'aiprovider_datacurso');
-        set_config('ratelimit_local_socialcert_limit', $limit, 'aiprovider_datacurso');
-        set_config(
-            'ratelimit_local_socialcert_window',
-            json_encode(['value' => $hours, 'unit' => 'hours']),
-            'aiprovider_datacurso'
-        );
+        provider_limits::set('ratelimit_local_socialcert_enable', $enabled);
+        provider_limits::set('ratelimit_local_socialcert_limit', $limit);
+        provider_limits::set('ratelimit_local_socialcert_window_value', $hours);
+        provider_limits::set('ratelimit_local_socialcert_window_unit', 'hours');
+    }
+
+    /**
+     * Store the request limit of the provider for this plugin.
+     *
+     * @param int $enabled 1 to enable the limit, 0 to disable it.
+     * @param int $limit Requests allowed per window.
+     * @param int $minutes Length of the window in minutes.
+     * @return void
+     */
+    private function set_request_limit(int $enabled, int $limit = 5, int $minutes = 30): void {
+        provider_limits::set('ratelimit_local_socialcert_requests_enable', $enabled);
+        provider_limits::set('ratelimit_local_socialcert_requests_limit', $limit);
+        provider_limits::set('ratelimit_local_socialcert_requests_window_value', $minutes);
+        provider_limits::set('ratelimit_local_socialcert_requests_window_unit', 'minutes');
     }
 
     /**
@@ -93,8 +110,8 @@ final class providerratelimit_test extends \advanced_testcase {
 
         $link = $check->get_action_link();
         $this->assertInstanceOf(\action_link::class, $link);
-        $this->assertStringContainsString('/ai/provider/datacurso/admin/report_sections.php', $link->url->out(false));
-        $this->assertSame('config', $link->url->get_param('tab'));
+        $this->assertStringContainsString('/ai/provider/datacurso/admin/plugin_settings.php', $link->url->out(false));
+        $this->assertSame('local_socialcert', $link->url->get_param('component'));
     }
 
     /**
@@ -108,17 +125,48 @@ final class providerratelimit_test extends \advanced_testcase {
     }
 
     /**
-     * Assistant on and provider limit on: the summary names the limit and the window.
+     * Assistant on and only the credit limit on: simultaneous requests can exceed it, so a warning.
      */
-    public function test_ok_when_the_provider_limit_is_on(): void {
+    public function test_warning_when_only_the_credit_limit_is_on(): void {
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         $this->set_provider_limit(1, 3, 2);
+        $this->set_request_limit(0);
+
+        $result = (new providerratelimit())->get_result();
+
+        $this->assertSame(result::WARNING, $result->get_status());
+        $this->assertNotEmpty($result->get_summary());
+        $this->assertNotEmpty($result->get_details());
+    }
+
+    /**
+     * Assistant on and the request limit on: OK, the summary names the request limit and its window.
+     */
+    public function test_ok_when_the_request_limit_is_on(): void {
+        set_config('aiassistant_enabled', 1, 'local_socialcert');
+        $this->set_provider_limit(0);
+        $this->set_request_limit(1, 4, 30);
 
         $result = (new providerratelimit())->get_result();
 
         $this->assertSame(result::OK, $result->get_status());
-        $this->assertStringContainsString('3', $result->get_summary());
+        $this->assertStringContainsString('4', $result->get_summary());
+        $this->assertStringContainsString(format_time(30 * MINSECS), $result->get_summary());
+    }
+
+    /**
+     * Both limits on: OK, the summary names both limits.
+     */
+    public function test_ok_naming_both_limits_when_both_are_on(): void {
+        set_config('aiassistant_enabled', 1, 'local_socialcert');
+        $this->set_provider_limit(1, 3, 2);
+        $this->set_request_limit(1, 4, 30);
+
+        $result = (new providerratelimit())->get_result();
+
+        $this->assertSame(result::OK, $result->get_status());
         $this->assertStringContainsString(format_time(2 * HOURSECS), $result->get_summary());
+        $this->assertStringContainsString(format_time(30 * MINSECS), $result->get_summary());
     }
 
     /**

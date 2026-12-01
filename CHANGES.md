@@ -1,3 +1,20 @@
+## [2.0.1] - 2026-11-30
+
+**Compatibility note:** This version is compatible from **Moodle 5.0** to **Moodle 5.3**.
+
+### 🔧 Changed
+
+- The 1.1.9 and 1.1.10 changes of the Moodle 4.5 line are brought to the Moodle 5.0–5.3 line
+- The settings notice **Usage limit of the AI assistant** and the security check **Usage limit of the Share Certificate AI assistant** report the per user request limit of the Datacurso AI Provider as well as its credit limit. While the assistant is on: green (OK) when the request limit is on, naming both limits when both are on; amber (warning) when only the credit limit is on, because simultaneous requests can exceed it; red (error) when neither is on. The strings are translated in the seven language packs (`tests/plugin_compliance_test.php`, `tests/check/providerratelimit_test.php`)
+- The links of the notice and of the check point to the settings page of this plugin in the provider (`/ai/provider/datacurso/admin/plugin_settings.php?component=local_socialcert`), as on the Moodle 4.5 line. It has the credit limit and the request limit; the provider keeps their values in its instance config on Moodle 5.x, and this plugin still reads them through the provider API, so the notice and the check keep reporting the same state. The limits are read from the enabled provider instance, so they no longer fail on Moodle 5.x, where the provider needs its instance to read the credit limit
+- Requires `aiprovider_datacurso` 2026113000, the version of the provider's Moodle 5.0–5.3 line (2.4.0) that adds the request limit
+- SOCIALCERT-PRIV-002: the privacy declaration of each external destination now states who is responsible for the data, how long it is kept and the channel to ask for access or erasure, in the seven language packs. Datacurso AI service: Data Curso LLC processes the data on behalf of the site; the service does not store the request text, its logs are deleted on every service update, the language model provider keeps logs for about 55 days and does not train on them, and the credit consumption linked to the user pseudonym is kept while the site license exists; access and erasure through Datacurso support. LinkedIn: LinkedIn is the controller of what the user adds to the profile and keeps it while the user keeps it there; access and erasure through the LinkedIn privacy policy (`tests/privacy_provider_test.php`)
+- The user identifier declared for the Datacurso AI service is the site-scoped pseudonym that the Datacurso AI Provider sends in place of the Moodle user ID, no longer described as the numeric user identifier
+
+### 🛡️ Fixed
+
+- SOCIALCERT-SEC-002-RESIDUAL-001: simultaneous requests of one student could exceed the credit limit, because the remote service counts credits only after the AI answers. The provider now enforces a per user request limit in Moodle, under a lock, before the request leaves; this plugin reads it through `provider_limit::get_request_limit()` (`tests/local/provider_limit_test.php`) and asks the administrator to enable it. The plugin still applies no limit of its own (`tests/external_ai_helper_no_local_limit_test.php`)
+
 ## [2.0.0] - 2026-11-12
 
 **Compatibility note:** This version is compatible from **Moodle 5.0** to **Moodle 5.3**.
