@@ -48,6 +48,7 @@ $string['description'] = 'Ermöglicht es dem Benutzer, sein Zertifikat direkt au
 $string['errorcredits'] = 'Unzureichende KI-Guthaben. Bitte besuchen Sie <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Guthaben verwalten</a> im Datacurso Shop, um weitere Guthaben zuzuweisen oder zu kaufen. Oder kontaktieren Sie Ihre Administratorin/Ihren Administrator.';
 $string['errorgeneric'] = 'Beim Generieren des Inhalts ist ein Fehler aufgetreten. Bitte versuche es später erneut.';
 $string['errorlicense'] = 'Ihre Lizenz ist nicht berechtigt, diese Anfrage auszuführen. Bitte verwalten Sie Ihre Lizenzen und Guthaben unter <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Guthaben verwalten</a> im Datacurso Shop.';
+$string['errorproviderdisabled'] = 'Der KI-Assistent ist nicht verfügbar, weil der Datacurso-KI-Anbieter auf dieser Website deaktiviert ist. Bitte wenden Sie sich an die Administration der Website.';
 $string['eventaitextgenerated'] = 'Beitragstext mit KI erstellt';
 $string['eventcertificateshared'] = 'Zertifikat in einem sozialen Netzwerk geteilt';
 $string['generating'] = 'Wird erstellt…';

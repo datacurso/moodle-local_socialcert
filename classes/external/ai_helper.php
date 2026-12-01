@@ -70,6 +70,17 @@ class ai_helper extends external_api {
     public const TRUSTED_MESSAGE_COMPONENTS = ['aiprovider_datacurso', 'local_socialcert'];
 
     /**
+     * Provider error codes that mean the Datacurso AI provider is switched off for this request.
+     *
+     * providerdisabled: the provider plugin is disabled; providerdisabled_tenant: it is disabled for
+     * the tenant of the user (Workplace); instance_disabled: no enabled provider instance with a
+     * licence key exists (Moodle 5.x).
+     *
+     * @var string[]
+     */
+    public const PROVIDER_DISABLED_CODES = ['providerdisabled', 'providerdisabled_tenant', 'instance_disabled'];
+
+    /**
      * Defines the parameters accepted by the external function.
      *
      * The browser only names the activity and the social network. The inputs of the prompt
@@ -205,6 +216,14 @@ class ai_helper extends external_api {
                 // explains its own business rejections. Any other component may name internals.
                 if (in_array($e->module, self::TRUSTED_MESSAGE_COMPONENTS, true)) {
                     $result['message'] = $e->getMessage();
+                }
+
+                // The provider message for a disabled provider names an administration path the
+                // learner cannot use, so the learner gets a message written for them instead, under
+                // the one code the panel knows for every way the provider can be switched off.
+                if (in_array($e->errorcode, self::PROVIDER_DISABLED_CODES, true)) {
+                    $result['errorcode'] = 'providerdisabled';
+                    $result['message'] = get_string('errorproviderdisabled', 'local_socialcert');
                 }
             }
 

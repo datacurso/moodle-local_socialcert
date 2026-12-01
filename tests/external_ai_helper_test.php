@@ -432,6 +432,48 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * A disabled AI provider is explained to the learner with a message written for them.
+     *
+     * The message of the provider names the administration path, which a learner cannot use, so
+     * the plugin replaces it with its own text: the assistant is unavailable because the provider
+     * is disabled, and the learner should contact the site administrator. Every code that means the
+     * provider is switched off reaches the panel as providerdisabled.
+     *
+     * @dataProvider disabled_provider_codes
+     * @param string $code Error code thrown by the provider.
+     */
+    public function test_disabled_provider_is_reported_with_the_learner_message(string $code): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $helper::$client->failure = new \moodle_exception($code, 'aiprovider_datacurso');
+
+        $result = $helper::execute($fixture->cmid);
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'providerdisabled');
+        $this->assertSame(get_string('errorproviderdisabled', 'local_socialcert'), $result['message']);
+    }
+
+    /**
+     * Provider error codes that mean the provider is switched off.
+     *
+     * @return array
+     */
+    public static function disabled_provider_codes(): array {
+        return [
+            'provider disabled' => ['providerdisabled'],
+            'provider disabled for the tenant' => ['providerdisabled_tenant'],
+            'no enabled provider instance' => ['instance_disabled'],
+        ];
+    }
+
+    /**
      * A Moodle exception of any other component keeps its code but never its message.
      *
      * The code lets the panel classify the failure; the message of a foreign component (core,

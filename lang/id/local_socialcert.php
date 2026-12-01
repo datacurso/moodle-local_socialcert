@@ -48,6 +48,7 @@ $string['description'] = 'Memungkinkan pengguna untuk membagikan sertifikat mere
 $string['errorcredits'] = 'Kredit AI tidak mencukupi. Silakan kunjungi <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Kelola Kredit</a> di Toko Datacurso untuk mengalokasikan atau membeli kredit tambahan. Atau hubungi administrator Anda.';
 $string['errorgeneric'] = 'Terjadi kesalahan saat membuat konten. Silakan coba lagi nanti.';
 $string['errorlicense'] = 'Lisensi Anda tidak diizinkan untuk melakukan permintaan ini. Kelola lisensi dan kredit Anda di <a href="https://shop.datacurso.com/index.php?m=tokens_manager" target="_blank">Kelola Kredit</a> di Toko Datacurso.';
+$string['errorproviderdisabled'] = 'Asisten AI tidak tersedia karena penyedia AI Datacurso dinonaktifkan di situs ini. Silakan hubungi administrator situs.';
 $string['eventaitextgenerated'] = 'Teks unggahan dibuat dengan AI';
 $string['eventcertificateshared'] = 'Sertifikat dibagikan di jejaring sosial';
 $string['generating'] = 'Sedang membuat…';
