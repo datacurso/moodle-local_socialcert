@@ -21,7 +21,7 @@ namespace local_socialcert\local;
  *
  * Since 1.1.8 the plugin applies no usage limit of its own: every generation of the AI assistant
  * spends credits of the provider licence, and the ceilings are the per plugin limits of the
- * provider, which an administrator enables in the provider instance form. There are
+ * provider, which an administrator enables on the settings page of this plugin in the provider. There are
  * two: the credit limit, which the provider service enforces once the AI has answered, and the
  * request limit, which the provider enforces in Moodle under a lock before the request leaves, so
  * simultaneous requests of one user cannot exceed it. The settings page and the security check
@@ -175,20 +175,13 @@ final class provider_limit {
     /**
      * Page of the provider where an administrator enables the limits of this plugin.
      *
-     * On Moodle 5.x the limits are fields of the provider instance form (Site administration > AI > AI providers >
-     * Datacurso), so the link opens the form of the enabled instance, or the list of AI providers when the site has
-     * no enabled instance of the Datacurso provider yet.
+     * The plugin settings page of the provider holds the credit limit and the request limit of this plugin. The
+     * provider keeps their values in its instance config on Moodle 5.x, which is not this plugin's concern: it only
+     * reads them through the provider API.
      *
      * @return \moodle_url
      */
     public static function get_configuration_url(): \moodle_url {
-        $instance = null;
-        if (method_exists(\aiprovider_datacurso\local\limit_settings::class, 'get_provider_instance')) {
-            $instance = \aiprovider_datacurso\local\limit_settings::get_provider_instance();
-        }
-        if ($instance !== null) {
-            return new \moodle_url('/ai/configure.php', ['id' => $instance->id]);
-        }
-        return new \moodle_url('/admin/settings.php', ['section' => 'aiprovider']);
+        return new \moodle_url('/ai/provider/datacurso/admin/plugin_settings.php', ['component' => self::SERVICE]);
     }
 }

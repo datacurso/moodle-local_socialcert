@@ -62,21 +62,21 @@ final class provider_limit_test extends \advanced_testcase {
     }
 
     /**
-     * The configuration page is the provider instance form where the limits are, or the list of AI providers while
-     * the site has no enabled Datacurso instance.
+     * The configuration page is the settings page of this plugin in the provider, where its credit limit and its
+     * request limit are, whether or not the site has an enabled Datacurso instance.
      */
-    public function test_configuration_url_is_the_provider_instance_form(): void {
+    public function test_configuration_url_is_the_plugin_settings_page(): void {
+        $expected = '/ai/provider/datacurso/admin/plugin_settings.php';
+
         $url = provider_limit::get_configuration_url();
-        $this->assertStringEndsWith('/admin/settings.php', $url->get_path());
-        $this->assertSame('aiprovider', $url->get_param('section'));
+        $this->assertStringEndsWith($expected, $url->get_path());
+        $this->assertSame('local_socialcert', $url->get_param('component'));
 
         provider_limits::set('ratelimit_local_socialcert_requests_enable', 0);
-        $instance = \aiprovider_datacurso\local\limit_settings::get_provider_instance();
         $url = provider_limit::get_configuration_url();
-
-        $this->assertStringEndsWith('/ai/configure.php', $url->get_path());
-        $this->assertSame((int) $instance->id, (int) $url->get_param('id'));
-        $this->assertNull($url->get_param('tab'));
+        $this->assertStringEndsWith($expected, $url->get_path());
+        $this->assertSame('local_socialcert', $url->get_param('component'));
+        $this->assertNull($url->get_param('id'));
     }
 
     /**

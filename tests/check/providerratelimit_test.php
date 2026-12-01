@@ -110,11 +110,8 @@ final class providerratelimit_test extends \advanced_testcase {
 
         $link = $check->get_action_link();
         $this->assertInstanceOf(\action_link::class, $link);
-        $this->assertStringContainsString('/ai/configure.php', $link->url->out(false));
-        $this->assertSame(
-            (int) \aiprovider_datacurso\local\limit_settings::get_provider_instance()->id,
-            (int) $link->url->get_param('id')
-        );
+        $this->assertStringContainsString('/ai/provider/datacurso/admin/plugin_settings.php', $link->url->out(false));
+        $this->assertSame('local_socialcert', $link->url->get_param('component'));
     }
 
     /**

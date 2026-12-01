@@ -103,7 +103,7 @@ final class plugin_compliance_test extends \advanced_testcase {
         $this->assertStringContainsString('alert-danger', $html, 'Limit off: a red alert.');
         $this->assertStringContainsString(get_string('providerlimit_missing_title', 'local_socialcert'), $html);
         $this->assertStringContainsString(get_string('providerlimit_missing', 'local_socialcert'), $html);
-        $this->assertStringContainsString('/ai/configure.php?id=', $html);
+        $this->assertStringContainsString('/ai/provider/datacurso/admin/plugin_settings.php?component=local_socialcert', $html);
         $this->assertStringNotContainsString('alert-success', $html);
         $this->assertStringNotContainsString('alert-warning', $html);
         $this->assertStringNotContainsString('alert-info', $html);
@@ -117,7 +117,7 @@ final class plugin_compliance_test extends \advanced_testcase {
         $this->assertStringContainsString('alert-warning', $html, 'Credit limit only: an amber alert.');
         $this->assertStringContainsString(get_string('providerlimit_creditonly_title', 'local_socialcert'), $html);
         $this->assertStringContainsString(get_string('providerlimit_creditonly', 'local_socialcert'), $html);
-        $this->assertStringContainsString('/ai/configure.php?id=', $html);
+        $this->assertStringContainsString('/ai/provider/datacurso/admin/plugin_settings.php?component=local_socialcert', $html);
         $this->assertStringNotContainsString('alert-danger', $html);
         $this->assertStringNotContainsString('alert-success', $html);
 
