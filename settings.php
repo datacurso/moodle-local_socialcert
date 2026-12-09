@@ -48,7 +48,7 @@ if ($hassiteconfig) {
     ));
 
     // Tells whether the usage limit of the provider protects the AI credits, right above the switch
-    // of the assistant: the plugin applies no usage limit of its own.
+    // of the assistant: generation is blocked until the request limit of the provider is on.
     $settings->add(new \local_socialcert\local\admin\provider_limit_notice());
 
     // Only hides the AI assistant card; the share option stays. Not named 'enableai' on purpose: the

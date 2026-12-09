@@ -23,11 +23,12 @@ use local_socialcert\local\provider_limit;
 /**
  * Security check: the AI assistant must not be able to spend credits without a usage limit.
  *
- * The plugin applies no usage limit of its own, so the check reads the per plugin limit of the
- * Datacurso AI provider. While the assistant is on it reports OK when the provider request limit is
- * on, a warning when only the credit limit is on (simultaneous requests can exceed it, because the
- * credits are counted after the AI answers) and an error when neither is on. It is listed in
- * Site administration > Reports > Security checks through lib.php.
+ * The plugin keeps no counter of its own and blocks generation until the provider request limit is
+ * on, so the check reads the per plugin limit of the Datacurso AI provider. While the assistant is
+ * on it reports OK when the provider request limit is on, a warning when only the credit limit is
+ * on (simultaneous requests can exceed it, because the credits are counted after the AI answers)
+ * and an error when neither is on; generation is blocked in both of the last two states. It is
+ * listed in Site administration > Reports > Security checks through lib.php.
  *
  * @package    local_socialcert
  * @copyright  2026 Datacurso

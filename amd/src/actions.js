@@ -692,6 +692,11 @@ function ai_response(socialmedia, errorarray, cmid) {
         if (response.errorcode === 'providerdisabled' && response.message) {
           return resolve({fulltext: response.message, done: false, plugintext: true});
         }
+        // Generation is blocked until the site administrator enables the request limit of the
+        // provider: the plugin's own message tells the learner so, without configuration details.
+        if (response.errorcode === 'airequestlimitrequired' && response.message) {
+          return resolve({fulltext: response.message, done: false, plugintext: true});
+        }
         // Plugin owned lang string (credits / license / generic): may contain the shop link.
         const errormsg = mapErrorToLangKey(response.errorcode, response.message, errorarray);
         return resolve({fulltext: errormsg, done: false, plugintext: true});

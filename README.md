@@ -68,14 +68,14 @@ The plugin does not modify *Custom certificate*: it adds its own panel at the en
      * Enter the **exact name as it appears on LinkedIn** so the drafted text matches the page.
    * **Usage limit of the AI assistant** — a notice, not a setting, shown right above the assistant switch.
 
-     * The plugin applies **no usage limit of its own**: every generation spends AI credits of the DataCurso AI Provider licence, and a user with an issued certificate can call the generation web service directly and repeatedly. The only ceiling is the **per plugin usage limit of the DataCurso AI Provider** (`aiprovider_datacurso`), which the provider enforces per user and which is **off until an administrator enables it**.
+     * The plugin keeps **no counter of its own**: every generation spends AI credits of the DataCurso AI Provider licence, and a user with an issued certificate could call the generation web service directly and repeatedly. The ceiling is the **per plugin request limit of the DataCurso AI Provider** (`aiprovider_datacurso`), which the provider enforces per user and which is **off until an administrator enables it**. **Generation is blocked until the request limit is active**: while it is off (or only the credit limit is on) the web service refuses the call before the AI service is contacted, and the learner sees that the assistant is not available until the site administrator enables the limit.
      * The limits are configured in the provider, on the plugin settings page of this plugin (**Site administration → Reports → General report Datacurso AI**, or directly `/ai/provider/datacurso/admin/plugin_settings.php?component=local_socialcert`). There are two: the **credit limit**, which the provider service counts once the AI has answered, and the **request limit**, which the provider counts in Moodle, under a lock, before each request is sent. Simultaneous requests of one user can exceed the credit limit but never the request limit, so enable the request limit.
-     * While the assistant is on, the notice is green, naming the limits, when the request limit is on; amber when only the credit limit is on; and red when neither is on, each with a button to that page. While the assistant is off it is an informational note. It is evaluated every time the page is shown.
-     * The same state is reported in **Site administration → Reports → Security checks** as *Usage limit of the Share Certificate AI assistant*: OK when the request limit is on, a warning when only the credit limit is on, and an error when neither is on.
+     * While the assistant is on, the notice is green, naming the limits, when the request limit is on; amber when only the credit limit is on; and red when neither is on, each with a button to that page. In the amber and red states generation is blocked. While the assistant is off it is an informational note. It is evaluated every time the page is shown.
+     * The same state is reported in **Site administration → Reports → Security checks** as *Usage limit of the Share Certificate AI assistant*: OK when the request limit is on, a warning when only the credit limit is on (generation is blocked), and an error when neither is on (generation is blocked).
    * **Enable AI assistant** (`aiassistant_enabled`) — *enabled by default*.
 
      * Shows the AI card that writes the LinkedIn post. When off, only the **Share on LinkedIn** option is shown and the AI service is never contacted.
-     * Enable the provider request limit described above before turning the assistant on.
+     * Enable the provider request limit described above before turning the assistant on: without it generation is blocked.
 4. Click **Save changes**.
 
 ![Plugin settings](./_docs/images/local_socialcert_settings.png)
@@ -159,7 +159,7 @@ The plugin never publishes on behalf of the learner: it prefills the official Li
 
 Each generation consumes credits of the DataCurso AI Provider licence. When the licence has no credits left, is not authorised, or the usage limit of the provider has been reached, the card explains which of those happened instead of showing a generic error.
 
-The plugin itself does not limit how many generations a user may request: that ceiling is the per plugin request limit (and credit limit) of the DataCurso AI Provider, enforced by the provider per user and off by default, and configured on the provider's plugin settings page for this plugin. See **Plugin configuration** above for the notice and the security check that report whether it is enabled.
+The plugin itself does not count generations: that ceiling is the per plugin request limit of the DataCurso AI Provider, enforced by the provider per user and off by default, and configured on the provider's plugin settings page for this plugin. The plugin refuses to generate (before contacting the AI service) until that request limit is active. See **Plugin configuration** above for the notice and the security check that report whether it is enabled.
 
 ---
 
