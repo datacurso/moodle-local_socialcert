@@ -14,16 +14,16 @@ The plugin does not modify *Custom certificate*: it adds its own panel at the en
 * **Warns when the published link will not be verifiable** by a third party, so administrators can review the verification settings of the site and of the activity.
 * **Own capabilities** to restrict the share panel and the AI assistant by role.
 * **Event logging** of every share and every AI generation, so the use of the assistant is traceable in the logs of the site.
-* Complies with the Moodle privacy API: no personal data is stored by the plugin, and the data sent to the Datacurso AI service and to LinkedIn is declared in the privacy registry.
+* Complies with the Moodle privacy API: no personal data is stored by the plugin, and the data sent to the Datacurso AI service and to LinkedIn is declared in the privacy registry, with who is responsible for it, how long it is kept and where to ask for access or erasure.
 * Languages: English, Spanish, German, French, Portuguese, Indonesian and Russian.
 
 ---
 
 ## Prerequisites
 
-* **Moodle 4.5** to **Moodle 5.1**.
+* **Moodle 4.5**.
 * **[Custom certificate](https://moodle.org/plugins/mod_customcert)** (`mod_customcert`), minimum version **2024042212**.
-* **[DataCurso AI Provider](https://moodle.org/plugins/aiprovider_datacurso/versions)** (`aiprovider_datacurso`), minimum version **2025100201**, configured with a valid licence key. See [Getting license keys](https://docs.datacurso.com/index.php?title=Datacurso_AI_Provider#Getting_license_keys).
+* **[DataCurso AI Provider](https://moodle.org/plugins/aiprovider_datacurso/versions)** (`aiprovider_datacurso`), minimum version **2026110400**, configured with a valid licence key. See [Getting license keys](https://docs.datacurso.com/index.php?title=Datacurso_AI_Provider#Getting_license_keys).
 
 > **Both plugins are required dependencies:** Moodle will not install Share Certificate AI until they are present. The share button works without a licence key, but the AI assistant needs the provider installed **and** licensed.
 
@@ -66,13 +66,21 @@ The plugin does not modify *Custom certificate*: it adds its own panel at the en
 
      * Used only as context for the AI assistant when it drafts the post. It is **not** sent to LinkedIn: LinkedIn resolves the organization from the ID above.
      * Enter the **exact name as it appears on LinkedIn** so the drafted text matches the page.
-   * **Enable AI to suggest post text** (`enableai`) — *global toggle*, enabled by default.
+   * **Usage limit of the AI assistant** — a notice, not a setting, shown right above the assistant switch.
 
-     * When enabled, learners with an issued certificate see the AI assistant in the panel.
-     * When disabled, the assistant is hidden and the AI service is never contacted; the share button stays available.
+     * The plugin applies **no usage limit of its own**: every generation spends AI credits of the DataCurso AI Provider licence, and a user with an issued certificate can call the generation web service directly and repeatedly. The ceiling is the **per plugin request limit of the DataCurso AI Provider** (`aiprovider_datacurso`), which the provider enforces per user and which is **on by default: 5 requests per user per hour**. Nothing has to be configured for it to apply, and the assistant never fails because the limit was not configured. An administrator can change the value, or turn the limit off on purpose, on the provider settings page of this plugin.
+     * The limits are configured in the provider, on the plugin settings page of this plugin (**Site administration → Reports → General report Datacurso AI**, or directly `/ai/provider/datacurso/admin/plugin_settings.php?component=local_socialcert`). There are two: the **credit limit**, which the provider service counts once the AI has answered, and the **request limit**, which the provider counts in Moodle, under a lock, before each request is sent. Simultaneous requests of one user can exceed the credit limit but never the request limit, so keep the request limit on. When a user goes over it, the assistant card shows the provider message with the time at which the user can try again, and the AI service is not contacted.
+     * While the assistant is on, the notice is green, naming the limits, when the request limit is on; amber when only the credit limit is on; and red when neither is on, each with a button to that page. While the assistant is off it is an informational note. It is evaluated every time the page is shown.
+     * The same state is reported in **Site administration → Reports → Security checks** as *Usage limit of the Share Certificate AI assistant*: OK when the request limit is on, a warning when only the credit limit is on, and an error when neither is on.
+   * **Enable AI assistant** (`aiassistant_enabled`) — *enabled by default*.
+
+     * Shows the AI card that writes the LinkedIn post. When off, only the **Share on LinkedIn** option is shown and the AI service is never contacted.
+     * Enable the provider request limit described above before turning the assistant on.
 4. Click **Save changes**.
 
 ![Plugin settings](./_docs/images/local_socialcert_settings.png)
+
+The whole plugin is switched on or off in the Datacurso AI provider: **Site administration → AI → Datacurso plugins list → Settings** of Share Certificate AI. It is enabled by default. When disabled, the whole plugin is disabled: the share panel (share button and AI assistant) is not shown, the AI service is never contacted and the web services of the plugin answer with the provider message.
 
 ### How to find your LinkedIn organization ID
 
@@ -122,7 +130,7 @@ The panel is shown only to users who can receive the certificate of the activity
 
    ![Share on LinkedIn button](./_docs/images/local_socialcert_linkedin_button.png)
 
-2. A LinkedIn window opens with the certificate details **already filled in** (title, issuing organization, issue date, credential ID and verification URL). Review and click **Save**.
+2. A LinkedIn window opens with the certificate details **already filled in** (title, issuing organization, issue date, credential ID, verification URL and, when the certificate expires, the expiration date). Review and click **Save**.
 
    ![LinkedIn add-to-profile dialog prefilled](./_docs/images/local_socialcert_linkedin_form.png)
 
@@ -149,7 +157,9 @@ The plugin never publishes on behalf of the learner: it prefills the official Li
 
 4. Open LinkedIn, **paste** the message into your post, adjust it if you want, and publish.
 
-Each generation consumes credits of the DataCurso AI Provider licence. When the licence has no credits left, is not authorised, or the consumption limit has been reached, the card explains which of those happened instead of showing a generic error.
+Each generation consumes credits of the DataCurso AI Provider licence. When the licence has no credits left, is not authorised, or the usage limit of the provider has been reached, the card explains which of those happened instead of showing a generic error.
+
+The plugin itself does not count generations: that ceiling is the per plugin request limit (and credit limit) of the DataCurso AI Provider, enforced by the provider per user. The request limit is on by default with a documented value of **5 requests per user per hour**; an administrator changes it, or turns it off on purpose, on the provider's plugin settings page for this plugin. See **Plugin configuration** above for the notice and the security check that report whether it is enabled.
 
 ---
 
@@ -167,6 +177,12 @@ Both are checked in the module context, so they can be overridden per activity, 
 ## Logs
 
 Every share and every AI generation is recorded as an event of the plugin, visible in **Site administration → Reports → Logs** and in the course logs. Only generations the AI service really answered are logged, so the log reflects the consumption of credits.
+
+---
+
+## Releasing
+
+Maintainers publish new versions by hand, in GitHub and in the Moodle plugins directory. The steps are in [RELEASING.md](RELEASING.md).
 
 ---
 

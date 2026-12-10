@@ -334,6 +334,12 @@ async function handleCopyHtml(_ev, el) {
     ? clone.innerHTML
     : (clone.innerText || clone.textContent || '');
 
+  // The Clipboard API is missing outside secure contexts, which is a failure the user must hear too.
+  if (!navigator.clipboard) {
+    announce(el.closest(PANEL_ROOT_SELECTOR), 'copyfailed');
+    return;
+  }
+
   navigator.clipboard.writeText(content)
     .then(() => {
 
@@ -350,7 +356,8 @@ async function handleCopyHtml(_ev, el) {
       return;
     })
     .catch(() => {
-      // Clipboard permission denied or unavailable: nothing to report to the user.
+      // Clipboard permission denied or unavailable: tell the user, so the click is not silently lost.
+      announce(el.closest(PANEL_ROOT_SELECTOR), 'copyfailed');
     });
 }
 
@@ -402,9 +409,11 @@ const CREDITS_ERROR_CODES = ['notenoughtokens'];
  * 'forbidden' (unknown rejection of the licence) and 'invalidlicensekey' (expired or invalid key)
  * join 'license_not_allowed' because their own messages talk about the licence and point at the
  * credits manager of the shop, which is exactly what the licence message of the panel says.
+ * 'licensekey_missing' (no key configured in the provider) is a licence problem as well, and the
+ * shop is where the key is obtained, so it gets the same message instead of the generic one.
  * @type {string[]}
  */
-const LICENSE_ERROR_CODES = ['license_not_allowed', 'forbidden', 'invalidlicensekey'];
+const LICENSE_ERROR_CODES = ['license_not_allowed', 'forbidden', 'invalidlicensekey', 'licensekey_missing'];
 
 /**
  * Maps an error reported by the backend to a plugin lang key.
@@ -634,15 +643,16 @@ export function typewriter(el, text, mode, speedMs) {
  * ==========================================================================*/
 
 /**
- * Fetches an AI-generated response for the given context using the
+ * Fetches an AI-generated response for the certificate of the user in session using the
  * `local_socialcert_get_ai_response` web service.
+ *
+ * The browser only names the activity and the social network: the inputs of the prompt
+ * (certificate, course and organization names) are computed by the server from the activity and
+ * the user in session, so nothing shown in the card travels back in the request.
  *
  * @function ai_response
  * @async
- * @param {string} certname   Certificate (or student) name used in the prompt.
- * @param {string} course     Course name used in the prompt.
- * @param {string} org        Issuing organization name.
- * @param {string} socialmedia Target social network (e.g., "LinkedIn").
+ * @param {string} socialmedia Target social network, lower case (e.g., "linkedin").
  * @param {string[]} errorarray - Array of lang keys in the order:
  * @param {number} cmid - Course module ID.
  * @returns {Promise<{fulltext: string, done: boolean, plugintext: boolean}>} Resolves to the text to display,
@@ -652,23 +662,18 @@ export function typewriter(el, text, mode, speedMs) {
  * @throws {Error} If the AJAX call fails (also reported via Notification.exception).
  *
  * @example
- * ai_response("Analytics Certificate", "BUEN DATA", "LinkedIn")
+ * ai_response("linkedin", [creditsKey, licenseKey, genericKey], 42)
  *   .then(reply => console.log("AI reply:", reply))
  *   .catch(err => console.error("AI error:", err));
  */
-function ai_response(certname, course, org, socialmedia, errorarray, cmid) {
+function ai_response(socialmedia, errorarray, cmid) {
 
   return new Promise((resolve) => {
     Ajax.call([{
       methodname: 'local_socialcert_get_ai_response',
       args: {
-        body: {
-          certname: certname,
-          course: course,
-          org: org,
-          socialmedia: socialmedia,
-        },
         cmid: cmid,
+        socialmedia: socialmedia,
       },
     }])[0].then((response) => {
       if (response.json) {
@@ -681,6 +686,11 @@ function ai_response(certname, course, org, socialmedia, errorarray, cmid) {
         // provider, so it is rendered as plain text.
         if (response.errorcode === 'error_ratelimit_exceeded' && response.message) {
           return resolve({fulltext: response.message, done: false, plugintext: false});
+        }
+        // A disabled provider comes with the plugin's own message for the learner (contact the
+        // site administrator), which says more than the generic fallback.
+        if (response.errorcode === 'providerdisabled' && response.message) {
+          return resolve({fulltext: response.message, done: false, plugintext: true});
         }
         // Plugin owned lang string (credits / license / generic): may contain the shop link.
         const errormsg = mapErrorToLangKey(response.errorcode, response.message, errorarray);
@@ -832,11 +842,8 @@ export function runAiHandler(cmid) {
 
     const mode = (btn.dataset.mode === 'char') ? 'char' : 'word';
     const speed = parseInt(btn.dataset.speed || '40', 10);
-    const certname = btn.dataset.certname || '';
-    const course = btn.dataset.course || '';
-    const org = btn.dataset.org || '';
-    const socialmedia = btn.dataset.socialmedia || '';
-    // Const id_servicio = btn.dataset.id_servicio || '';
+    // The server validates the network against its allowlist of lower case identifiers.
+    const socialmedia = (btn.dataset.socialmedia || 'linkedin').toLowerCase();
     const original = btn.textContent;
     btn.disabled = true;
     setButtonLabel(btn, 'generating');
@@ -862,7 +869,7 @@ export function runAiHandler(cmid) {
       copyBtn.hidden = true;
     }
 
-    ai_response(certname, course, org, socialmedia, errorarray, cmid).then((response) => {
+    ai_response(socialmedia, errorarray, cmid).then((response) => {
       streamtext = response.fulltext;
       plugintext = response.plugintext === true;
       if (response.done && copyBtn) {
@@ -1130,6 +1137,28 @@ function showVerifyWarning(root, message) {
 }
 
 /**
+ * Replaces the notice of the disabled panel with the one for a missing LinkedIn organization ID.
+ *
+ * It is the same lang string main_panel::export_for_template() picks once the issue exists, so the
+ * panel refreshed in the browser says exactly what a reload would say.
+ *
+ * @param {HTMLElement} root Panel root element.
+ * @returns {Promise<void>} Resolves once the notice has been replaced or discarded.
+ */
+async function showNoOrganizationNotice(root) {
+  const notice = root.querySelector('.lsc-error-message');
+  if (!notice) {
+    return;
+  }
+
+  try {
+    notice.textContent = await getString('certerrornoorg', 'local_socialcert');
+  } catch (e) {
+    // Keep the current notice when the string cannot be fetched.
+  }
+}
+
+/**
  * Re-reads the state of the panel and enables it once the certificate has been issued.
  *
  * mod_customcert only records the issue when the certificate is downloaded, and the panel was
@@ -1181,9 +1210,16 @@ async function refreshShareState(root, cmid) {
   // when the share action itself must stay disabled because no organization ID is configured.
   await renderAiCard(root, state);
 
-  // An empty share URL means the panel must stay disabled: either there is still no issue or the
-  // LinkedIn organization ID is not configured, and no share link may be invented in the browser.
-  if (state.hasissue !== true || !state.shareurl) {
+  // Without the issue the notice rendered by the server is still the right one.
+  if (state.hasissue !== true) {
+    return;
+  }
+
+  // An empty share URL with the issue recorded means the LinkedIn organization ID is not
+  // configured: the panel must stay disabled and no share link may be invented in the browser, but
+  // the notice still asks for the download, so it is switched to the one the server would render.
+  if (!state.shareurl) {
+    await showNoOrganizationNotice(root);
     return;
   }
 

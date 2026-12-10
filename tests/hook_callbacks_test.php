@@ -26,7 +26,14 @@
 namespace local_socialcert;
 
 use core\hook\output\before_footer_html_generation;
+use local_socialcert\fixtures\customcert_dependency_trait;
+use local_socialcert\fixtures\provider_dependency_trait;
 use mod_customcert\certificate;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/fixtures/customcert_dependency_trait.php');
+require_once(__DIR__ . '/fixtures/provider_dependency_trait.php');
 
 /**
  * Tests for local_socialcert\hook_callbacks.
@@ -41,15 +48,20 @@ use mod_customcert\certificate;
  * @covers      \local_socialcert\hook_callbacks
  */
 final class hook_callbacks_test extends \advanced_testcase {
+    use customcert_dependency_trait;
+    use provider_dependency_trait;
+
     /**
      * MDL-INT-002: the panel is injected at the end of the activity view for an authenticated
      * non guest user when the page has an associated course module.
      */
     public function test_panel_is_injected_on_the_certificate_view_for_an_authenticated_user(): void {
+        $this->require_ai_provider();
+        $this->require_customcert();
         $this->resetAfterTest();
 
         set_config('organizationid', '12345', 'local_socialcert');
-        set_config('enableai', 1, 'local_socialcert');
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
 
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
@@ -68,9 +80,38 @@ final class hook_callbacks_test extends \advanced_testcase {
     }
 
     /**
+     * MDL-INT-002: disabling the plugin in the Datacurso AI provider disables the whole panel, so
+     * not even a student who already holds the certificate gets the share button or the assistant.
+     */
+    public function test_panel_is_not_injected_when_the_plugin_is_disabled_in_the_provider(): void {
+        $this->require_ai_provider();
+        $this->require_customcert();
+        $this->resetAfterTest();
+
+        set_config('organizationid', '12345', 'local_socialcert');
+        \aiprovider_datacurso\local\plugin_settings::set_enabled('local_socialcert', false);
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $customcert = $generator->create_module('customcert', [
+            'course' => $course->id,
+            'name'   => 'AI Fundamentals',
+        ]);
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        certificate::issue_certificate($customcert->id, $student->id);
+        $this->setUser($student);
+
+        $output = $this->run_footer_hook($course, $customcert->cmid, 'mod-customcert-view');
+
+        $this->assertSame('', $output);
+    }
+
+    /**
      * MDL-INT-002: the panel is not injected for guest users.
      */
     public function test_panel_is_not_injected_for_guest_users(): void {
+        $this->require_customcert();
         $this->resetAfterTest();
 
         set_config('organizationid', '12345', 'local_socialcert');
@@ -93,6 +134,7 @@ final class hook_callbacks_test extends \advanced_testcase {
      * issues report, because the page type does not match the activity view.
      */
     public function test_panel_is_not_injected_on_other_pages_of_the_same_activity(): void {
+        $this->require_customcert();
         $this->resetAfterTest();
 
         set_config('organizationid', '12345', 'local_socialcert');
@@ -134,7 +176,8 @@ final class hook_callbacks_test extends \advanced_testcase {
 
     /**
      * MDL-INT-002: the plugin adds no pages, menus or blocks of its own, so its only
-     * integration point is the hook callback declared in db/hooks.php.
+     * integration points are the hook callback declared in db/hooks.php and, since 1.1.8, the
+     * security check callback of lib.php.
      *
      * The expected number of callbacks went from two to one on purpose: the callback that declared
      * the stylesheet was registered against a hook class that does not exist in Moodle 4.5, so it
@@ -146,8 +189,14 @@ final class hook_callbacks_test extends \advanced_testcase {
 
         $plugindir = $CFG->dirroot . '/local/socialcert';
 
-        // No lib.php means no navigation or menu extension callbacks.
-        $this->assertFileDoesNotExist($plugindir . '/lib.php');
+        // The lib.php file declares the security check callback and nothing else: no navigation, menu or
+        // file serving callbacks.
+        require_once($plugindir . '/lib.php');
+        $own = array_values(array_filter(
+            get_defined_functions()['user'],
+            static fn(string $name): bool => str_starts_with($name, 'local_socialcert_')
+        ));
+        $this->assertSame(['local_socialcert_security_checks'], $own);
         // No entry point page of its own.
         $this->assertFileDoesNotExist($plugindir . '/index.php');
         // No bundled blocks.
@@ -221,6 +270,8 @@ final class hook_callbacks_test extends \advanced_testcase {
      * underneath it. The callback now demands mod/customcert:receiveissue.
      */
     public function test_panel_is_not_injected_for_a_user_who_cannot_receive_the_certificate(): void {
+        $this->require_ai_provider();
+        $this->require_customcert();
         $this->resetAfterTest();
 
         set_config('organizationid', '12345', 'local_socialcert');
@@ -256,6 +307,8 @@ final class hook_callbacks_test extends \advanced_testcase {
      * certificate of the activity.
      */
     public function test_panel_is_injected_for_a_user_who_can_receive_the_certificate(): void {
+        $this->require_ai_provider();
+        $this->require_customcert();
         $this->resetAfterTest();
 
         set_config('organizationid', '12345', 'local_socialcert');
@@ -287,6 +340,8 @@ final class hook_callbacks_test extends \advanced_testcase {
      * the panel disappears because of the capability alone.
      */
     public function test_panel_is_not_injected_without_the_capability_of_the_plugin(): void {
+        $this->require_ai_provider();
+        $this->require_customcert();
         $this->resetAfterTest();
 
         set_config('organizationid', '12345', 'local_socialcert');
@@ -329,6 +384,8 @@ final class hook_callbacks_test extends \advanced_testcase {
      */
     public function test_panel_is_not_injected_on_the_required_time_notice_page(): void {
         global $DB;
+        $this->require_ai_provider();
+        $this->require_customcert();
         $this->resetAfterTest();
 
         set_config('organizationid', '12345', 'local_socialcert');
@@ -346,6 +403,8 @@ final class hook_callbacks_test extends \advanced_testcase {
 
         // The student has spent no time in the course, so view.php answers with the notice.
         $this->assertSame('', $this->run_footer_hook($course, $timed->cmid, 'mod-customcert-view'));
+        // Reading the course time must not go through the API mod_customcert deprecated in 5.2.
+        $this->assertDebuggingNotCalled();
 
         // The very same student and the very same activity do get the panel as soon as the activity
         // stops demanding a minimum time, which is what proves the notice is what keeps the panel
@@ -366,6 +425,8 @@ final class hook_callbacks_test extends \advanced_testcase {
      * hold every capability, so they both receive certificates and delete issues.
      */
     public function test_panel_is_not_injected_on_the_issue_deletion_confirmation_page(): void {
+        $this->require_ai_provider();
+        $this->require_customcert();
         $this->resetAfterTest();
 
         set_config('organizationid', '12345', 'local_socialcert');

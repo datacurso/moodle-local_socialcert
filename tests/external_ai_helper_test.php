@@ -22,12 +22,18 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_socialcert\event\ai_text_generated;
 use local_socialcert\external\ai_helper;
+use local_socialcert\fixtures\customcert_dependency_trait;
+use local_socialcert\fixtures\provider_dependency_trait;
+use local_socialcert\fixtures\stub_ai_services_api;
 use local_socialcert\fixtures\testable_ai_helper;
+use local_socialcert\output\main_panel;
 
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/webservice/tests/helpers.php');
+require_once(__DIR__ . '/fixtures/customcert_dependency_trait.php');
+require_once(__DIR__ . '/fixtures/provider_dependency_trait.php');
 
 /**
  * Tests for the AI text generation external function.
@@ -36,8 +42,13 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
  * business rule is exercised through it. Note that ai_helper::execute() wraps everything
  * after validate_parameters() in a try/catch that converts exceptions into a controlled
  * ['ok' => false, 'message' => ...] payload, so rejections are asserted on the returned
- * array instead of with expectException(). Only malformed parameters still throw, because
- * validate_parameters() runs outside the try block.
+ * array instead of with expectException(). Only malformed parameters and a plugin disabled in the
+ * Datacurso AI provider still throw, because validate_parameters() and the provider guard run
+ * outside the try block.
+ *
+ * Since version 1.1.4 the browser only names the activity and the social network: the inputs of
+ * the prompt (certificate, course and organization) are computed on the server from the same
+ * source the panel renders them from, so no caller can feed the AI service arbitrary text.
  *
  * @package    local_socialcert
  * @category   test
@@ -46,6 +57,9 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
  * @covers     \local_socialcert\external\ai_helper
  */
 final class external_ai_helper_test extends \externallib_advanced_testcase {
+    use customcert_dependency_trait;
+    use provider_dependency_trait;
+
     /** @var string Name of the single external function declared by the plugin. */
     private const FUNCTIONNAME = 'local_socialcert_get_ai_response';
 
@@ -55,6 +69,8 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
      * @return \stdClass Object with course, customcert, cmid, modcontext and student.
      */
     private function create_certificate_fixture(): \stdClass {
+        $this->require_ai_provider();
+        $this->require_customcert();
         $generator = $this->getDataGenerator();
 
         $course = $generator->create_course();
@@ -93,20 +109,6 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
     }
 
     /**
-     * Default request body accepted by the external function.
-     *
-     * @return array Body payload.
-     */
-    private function sample_body(): array {
-        return [
-            'certname' => 'Advanced Moodle Development',
-            'course' => 'Moodle administration',
-            'org' => 'Datacurso',
-            'socialmedia' => 'linkedin',
-        ];
-    }
-
-    /**
      * Leave the AI provider without a license key.
      *
      * With an empty license key the HTTP client constructor fails locally (the token manager
@@ -116,21 +118,6 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
      */
     private function disable_provider_license(): void {
         set_config('licensekey', '', 'aiprovider_datacurso');
-    }
-
-    /**
-     * Skip the current test when the AI provider plugin is not installed on the site.
-     *
-     * The provider is declared as a dependency of this plugin, but it is not published publicly,
-     * so continuous integration environments may run without it. Only the tests that reach the
-     * HTTP client need it: every business revalidation happens before the client is built.
-     *
-     * @return void
-     */
-    private function require_ai_provider(): void {
-        if (\core_component::get_component_directory('aiprovider_datacurso') === null) {
-            $this->markTestSkipped('The aiprovider_datacurso plugin is not installed on this site.');
-        }
     }
 
     /**
@@ -159,6 +146,9 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         require_once($CFG->dirroot . '/local/socialcert/tests/fixtures/stub_ai_services_api.php');
         require_once($CFG->dirroot . '/local/socialcert/tests/fixtures/testable_ai_helper.php');
 
+        // A fresh stub per test, so the requests and the failure of one test never leak into another.
+        testable_ai_helper::$client = new stub_ai_services_api();
+
         return testable_ai_helper::class;
     }
 
@@ -185,9 +175,9 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
     /**
      * Assert that the rejection comes from a business rule and not from the AI provider.
      *
-     * The AI provider is intentionally left unconfigured in these tests, so a rejection that
-     * mentions the license key (or any transport failure) proves that the plugin let the call
-     * reach the HTTP client instead of stopping it beforehand.
+     * The AI provider is intentionally left unconfigured in these tests, so a rejection carrying
+     * a provider error code (the invalid licence key, or any transport failure) proves that the
+     * plugin let the call reach the HTTP client instead of stopping it beforehand.
      *
      * @param array $result Payload returned by execute().
      * @param string $reason Human readable description of the business rule under test.
@@ -211,11 +201,6 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
             $providerfailures,
             "{$reason} must be rejected by the plugin, not by the AI provider."
         );
-        $this->assertStringNotContainsStringIgnoringCase(
-            'licensekey',
-            (string) $result['message'],
-            "{$reason} must be rejected before the AI HTTP client is built."
-        );
     }
 
     /**
@@ -228,7 +213,7 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
 
         $this->setUser(null);
 
-        $result = ai_helper::execute($this->sample_body(), $fixture->cmid);
+        $result = ai_helper::execute($fixture->cmid);
         $this->flush_debugging();
 
         $this->assert_controlled_rejection($result, 'requireloginerror');
@@ -246,7 +231,7 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $outsider = $this->getDataGenerator()->create_user();
         $this->setUser($outsider);
 
-        $result = ai_helper::execute($this->sample_body(), $fixture->cmid);
+        $result = ai_helper::execute($fixture->cmid);
         $this->flush_debugging();
 
         $this->assert_controlled_rejection($result, 'requireloginerror');
@@ -273,7 +258,7 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
 
         $this->setUser($fixture->student);
 
-        $result = ai_helper::execute($this->sample_body(), $fixture->cmid);
+        $result = ai_helper::execute($fixture->cmid);
         $this->flush_debugging();
 
         $this->assert_controlled_rejection($result);
@@ -295,39 +280,248 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $this->disable_provider_license();
         $this->setUser($fixture->student);
 
-        $zero = ai_helper::execute($this->sample_body(), 0);
+        $zero = ai_helper::execute(0);
         $this->flush_debugging();
         $this->assert_controlled_rejection($zero, 'invalidcmid');
 
-        $negative = ai_helper::execute($this->sample_body(), -1);
+        $negative = ai_helper::execute(-1);
         $this->flush_debugging();
         $this->assert_controlled_rejection($negative, 'invalidcmid');
 
         $missingid = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course_modules}') + 1000;
-        $missing = ai_helper::execute($this->sample_body(), $missingid);
+        $missing = ai_helper::execute($missingid);
         $this->flush_debugging();
         $this->assert_controlled_rejection($missing);
     }
 
     /**
-     * MDL-INT-009: A body missing a documented key throws the parameter validation exception.
+     * MDL-INT-009: A non numeric course module id is refused by the declared parameter contract.
      *
-     * validate_parameters() runs before the try/catch, so malformed input still propagates.
-     */
-    public function test_body_missing_a_required_key_throws_validation_exception(): void {
-        $body = $this->sample_body();
-        unset($body['certname']);
-
-        $this->expectException(\invalid_parameter_exception::class);
-        ai_helper::execute($body, 1);
-    }
-
-    /**
-     * MDL-INT-009: A non numeric course module id throws the parameter validation exception.
+     * The parameters are typed since version 1.1.4, so the declared contract is what core/ajax
+     * validates before the function runs; it is asserted here through validate_parameters().
      */
     public function test_non_numeric_course_module_id_throws_validation_exception(): void {
         $this->expectException(\invalid_parameter_exception::class);
-        ai_helper::execute($this->sample_body(), 'not-an-id');
+        external_api::validate_parameters(ai_helper::execute_parameters(), ['cmid' => 'not-an-id']);
+    }
+
+    /**
+     * MDL-INT-009: A social network with characters outside the declared type is refused by the contract.
+     */
+    public function test_malformed_social_network_throws_validation_exception(): void {
+        $this->expectException(\invalid_parameter_exception::class);
+        external_api::validate_parameters(ai_helper::execute_parameters(), ['cmid' => 1, 'socialmedia' => 'linked in']);
+    }
+
+    /**
+     * The social network defaults to LinkedIn when the caller omits it.
+     */
+    public function test_social_network_defaults_to_linkedin(): void {
+        $params = external_api::validate_parameters(ai_helper::execute_parameters(), ['cmid' => 1]);
+
+        $this->assertSame(['cmid' => 1, 'socialmedia' => 'linkedin'], $params);
+    }
+
+    /**
+     * A social network outside the allowlist is rejected before the AI service is contacted.
+     *
+     * The network is part of the prompt the service receives, so only the networks the plugin
+     * knows how to write for are accepted; anything else is refused without spending credits.
+     */
+    public function test_social_network_outside_the_allowlist_is_rejected_before_contacting_the_service(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $sink = $this->redirectEvents();
+        $result = $helper::execute($fixture->cmid, 'facebook');
+        $events = $sink->get_events();
+        $sink->close();
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'invalidsocialmedia');
+        $this->assertSame(get_string('invalidsocialmedia', 'local_socialcert'), $result['message']);
+        $this->assertSame([], $helper::$client->requests, 'The service must not be contacted for an unknown network.');
+        $this->assertSame([], $events, 'A rejected generation must leave no trace in the logs.');
+    }
+
+    /**
+     * The inputs of the prompt are computed on the server, from the same source the panel renders.
+     *
+     * Until version 1.1.3 the browser sent the certificate, course and organization names in the
+     * request, so any caller could feed the AI service arbitrary text. The function now derives the
+     * three values from the activity and the user in session, exactly as the assistant card shows
+     * them: the names pass through the platform filters and keep their ampersands readable.
+     */
+    public function test_prompt_inputs_are_computed_on_the_server(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $DB->set_field('course', 'fullname', 'Data & Skills 101', ['id' => $fixture->course->id]);
+        $DB->set_field('customcert', 'name', 'AI & Analytics Fundamentals', ['id' => $fixture->customcert->id]);
+        rebuild_course_cache($fixture->course->id, true);
+        set_config('organizationname', 'Buen Data', 'local_socialcert');
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $result = $helper::execute($fixture->cmid, 'linkedin');
+
+        $this->assertArrayHasKey('json', $result, 'The generation must succeed with the server computed inputs.');
+        $this->assertCount(1, $helper::$client->requests, 'Exactly one request must reach the service.');
+
+        $request = $helper::$client->requests[0];
+        $this->assertSame('POST', $request['method']);
+        $this->assertSame('/certificate/answer', $request['path']);
+        $this->assertSame([
+            'certname'    => 'AI & Analytics Fundamentals',
+            'course'      => 'Data & Skills 101',
+            'org'         => 'Buen Data',
+            'socialmedia' => 'linkedin',
+        ], $request['body']);
+
+        // The very same values the assistant card renders, so the panel and the prompt never disagree.
+        $state = main_panel::get_share_state($fixture->cmid, (int) $fixture->student->id);
+        $card = main_panel::get_ai_card_context($fixture->cmid, $state);
+        $this->assertSame($card['certname'], $request['body']['certname']);
+        $this->assertSame($card['course'], $request['body']['course']);
+        $this->assertSame($card['org'], $request['body']['org']);
+    }
+
+    /**
+     * A rejection of the AI provider reaches the panel with its own localized message and code.
+     *
+     * The panel shows the message of the provider as is for the rate limit, because it already
+     * carries the retry time in the language of the user, so the text of aiprovider_datacurso is
+     * one of the two trusted sources of messages (the other one is this plugin).
+     */
+    public function test_provider_rejection_reaches_the_panel_with_its_localized_message(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $failure = new \moodle_exception('error_ratelimit_exceeded', 'aiprovider_datacurso', '', '12:00');
+        $helper::$client->failure = $failure;
+
+        $result = $helper::execute($fixture->cmid);
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'error_ratelimit_exceeded');
+        $this->assertSame($failure->getMessage(), $result['message']);
+    }
+
+    /**
+     * A disabled AI provider is explained to the learner with a message written for them.
+     *
+     * The message of the provider names the administration path, which a learner cannot use, so
+     * the plugin replaces it with its own text: the assistant is unavailable because the provider
+     * is disabled, and the learner should contact the site administrator.
+     */
+    public function test_disabled_provider_is_reported_with_the_learner_message(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $helper::$client->failure = new \moodle_exception('providerdisabled', 'aiprovider_datacurso');
+
+        $result = $helper::execute($fixture->cmid);
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'providerdisabled');
+        $this->assertSame(get_string('errorproviderdisabled', 'local_socialcert'), $result['message']);
+    }
+
+    /**
+     * A Moodle exception of any other component keeps its code but never its message.
+     *
+     * The code lets the panel classify the failure; the message of a foreign component (core,
+     * the database layer, another plugin) is not written for the user of the panel and may name
+     * internals, so the generic message of the plugin is returned instead.
+     */
+    public function test_rejection_from_another_component_is_reported_with_the_generic_message(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $failure = new \moodle_exception('invalidrecord', 'error', '', 'customcert_issues');
+        $helper::$client->failure = $failure;
+
+        $result = $helper::execute($fixture->cmid);
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'invalidrecord');
+        $this->assertSame(get_string('errorgeneric', 'local_socialcert'), $result['message']);
+        $this->assertStringNotContainsString($failure->getMessage(), $result['message']);
+    }
+
+    /**
+     * Unexpected failures of the generation.
+     *
+     * @return array[] Class of the throwable and the text it carries.
+     */
+    public static function unexpected_failure_provider(): array {
+        return [
+            'runtime exception' => [\RuntimeException::class, 'SELECT secret FROM table'],
+            'type error' => [\TypeError::class, 'Argument #1 must be of type secret'],
+        ];
+    }
+
+    /**
+     * An unexpected failure is reported with the generic message and never leaks its text or a code.
+     *
+     * Until version 1.1.3 the function returned the raw text of any exception to the browser, so a
+     * database error could reveal a query. Every throwable is now caught, including PHP errors,
+     * the answer carries only the generic message of the plugin, and the detail is kept on the
+     * server through the developer debugging output.
+     *
+     * @dataProvider unexpected_failure_provider
+     * @param string $class Class of the throwable the service raises.
+     * @param string $text Text of the throwable, which must never reach the browser.
+     */
+    public function test_unexpected_failure_never_leaks_its_text(string $class, string $text): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $helper::$client->failure = new $class($text);
+
+        $result = $helper::execute($fixture->cmid);
+
+        $this->assert_controlled_rejection($result);
+        $this->assertArrayNotHasKey('errorcode', $result, 'Only a Moodle exception carries a code the panel can classify.');
+        $this->assertSame(get_string('errorgeneric', 'local_socialcert'), $result['message']);
+        $this->assertStringNotContainsString($text, json_encode($result), 'The raw text must never reach the browser.');
+
+        // The detail stays on the server, for the developer only.
+        $debugging = $this->getDebuggingMessages();
+        $this->assertCount(1, $debugging, 'The failure must be reported once to the developer.');
+        $this->assertSame(DEBUG_DEVELOPER, $debugging[0]->level);
+        $this->assertStringContainsString($class, $debugging[0]->message);
+        $this->assertStringContainsString($text, $debugging[0]->message);
+        $this->resetDebugging();
     }
 
     /**
@@ -342,15 +536,12 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
 
         $this->setUser($fixture->student);
 
-        $result = ai_helper::execute($this->sample_body(), $fixture->cmid);
+        $result = ai_helper::execute($fixture->cmid);
         $this->flush_debugging();
 
-        $this->assert_controlled_rejection($result);
-        $this->assertStringContainsStringIgnoringCase(
-            'licensekey',
-            (string) $result['message'],
-            'The failure must come from the unconfigured provider, proving no external call was attempted.'
-        );
+        // The provider refuses the request before any HTTP call with its own error code, so the
+        // code, not the localized text, is what proves no external call was attempted.
+        $this->assert_controlled_rejection($result, 'invalidlicensekey');
     }
 
     /**
@@ -382,25 +573,55 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
     }
 
     /**
-     * MDL-INT-010: With AI globally disabled the request is rejected without contacting the service.
+     * MDL-INT-010: With the plugin disabled in the provider the request is rejected without
+     * contacting the service.
      *
-     * The plugin never read local_socialcert/enableai in the external function, so the call reached
-     * the HTTP client and the failure came from the unconfigured provider (a transport concern)
-     * instead of a business rule. The setting is now revalidated before the client is built.
+     * The switch is the plugin state kept by the Datacurso AI provider, and disabling it disables the
+     * whole plugin. The function stops with the provider guard right after validating its
+     * parameters, so it throws the provider message instead of returning a payload, and the client
+     * is never asked for anything.
+     *
+     * @return void
      */
-    public function test_request_is_rejected_when_ai_is_globally_disabled(): void {
+    public function test_request_is_rejected_when_the_plugin_is_disabled_in_the_provider(): void {
         $this->resetAfterTest();
+        $class = $this->load_testable_ai_helper();
         $fixture = $this->create_certificate_fixture();
         $this->issue_certificate($fixture->customcert, $fixture->student);
-        $this->disable_provider_license();
-        set_config('enableai', 0, 'local_socialcert');
+        \aiprovider_datacurso\local\plugin_settings::set_enabled('local_socialcert', false);
 
         $this->setUser($fixture->student);
 
-        $result = ai_helper::execute($this->sample_body(), $fixture->cmid);
-        $this->flush_debugging();
+        try {
+            $class::execute($fixture->cmid);
+            $this->fail('A request made while the plugin is disabled must be rejected.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('plugindisabled', $e->errorcode);
+            $this->assertSame('aiprovider_datacurso', $e->module);
+        }
 
-        $this->assert_business_rejection($result, 'A request made while AI is globally disabled');
+        $this->assertSame([], testable_ai_helper::$client->requests, 'The service must never be contacted.');
+    }
+
+    /**
+     * MDL-INT-010: A site administrator is pointed to the provider plugins list when the plugin is
+     * disabled.
+     *
+     * @return void
+     */
+    public function test_request_from_an_administrator_names_the_provider_plugins_list_when_disabled(): void {
+        $this->resetAfterTest();
+        $fixture = $this->create_certificate_fixture();
+        \aiprovider_datacurso\local\plugin_settings::set_enabled('local_socialcert', false);
+
+        $this->setAdminUser();
+
+        try {
+            ai_helper::execute($fixture->cmid);
+            $this->fail('A request made while the plugin is disabled must be rejected.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('plugindisabled_admin', $e->errorcode);
+        }
     }
 
     /**
@@ -413,11 +634,11 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $this->resetAfterTest();
         $fixture = $this->create_certificate_fixture();
         $this->disable_provider_license();
-        set_config('enableai', 1, 'local_socialcert');
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
 
         $this->setUser($fixture->student);
 
-        $result = ai_helper::execute($this->sample_body(), $fixture->cmid);
+        $result = ai_helper::execute($fixture->cmid);
         $this->flush_debugging();
 
         $this->assert_business_rejection($result, 'A request made without an issued certificate');
@@ -434,12 +655,12 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $this->resetAfterTest();
         $fixture = $this->create_certificate_fixture();
         $this->disable_provider_license();
-        set_config('enableai', 1, 'local_socialcert');
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
 
         $page = $this->getDataGenerator()->create_module('page', ['course' => $fixture->course->id]);
         $this->setUser($fixture->student);
 
-        $result = ai_helper::execute($this->sample_body(), (int) $page->cmid);
+        $result = ai_helper::execute((int) $page->cmid);
         $this->flush_debugging();
 
         $this->assert_business_rejection($result, 'A request pointing at a non certificate activity');
@@ -475,39 +696,34 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $this->assertSame('execute', $function->methodname);
 
         $info = external_api::external_function_info(self::FUNCTIONNAME);
-        $this->assertSame('read', $info->type);
+        // The generation spends the AI credits of the licence and records an event, so it is a write.
+        $this->assertSame('write', $info->type);
         $this->assertTrue((bool) $info->allowed_from_ajax, 'The panel calls the function through core/ajax.');
         $this->assertTrue((bool) $info->loginrequired, 'The function must require an active session.');
     }
 
     /**
-     * MDL-CTR-001: The parameter contract exposes the five documented inputs.
+     * MDL-CTR-001: The parameter contract exposes the two documented inputs.
+     *
+     * The contract pinned a body of four free texts until version 1.1.4. The browser now only
+     * names the activity and the social network; the inputs of the prompt are computed on the
+     * server, so the body is gone from the contract on purpose.
      */
     public function test_parameter_contract_declares_the_documented_inputs(): void {
         $parameters = ai_helper::execute_parameters();
         $this->assertInstanceOf(external_function_parameters::class, $parameters);
-        $this->assertEqualsCanonicalizing(['body', 'cmid'], array_keys($parameters->keys));
-
-        $body = $parameters->keys['body'];
-        $this->assertInstanceOf(external_single_structure::class, $body);
-        $this->assertEqualsCanonicalizing(
-            ['certname', 'course', 'org', 'socialmedia'],
-            array_keys($body->keys)
-        );
-
-        foreach (['certname', 'course', 'org', 'socialmedia'] as $key) {
-            $this->assertInstanceOf(external_value::class, $body->keys[$key]);
-            $this->assertSame(PARAM_TEXT, $body->keys[$key]->type, "Wrong type for body/{$key}.");
-            $this->assertSame(VALUE_REQUIRED, $body->keys[$key]->required, "body/{$key} must be required.");
-        }
+        $this->assertEqualsCanonicalizing(['cmid', 'socialmedia'], array_keys($parameters->keys));
 
         $cmid = $parameters->keys['cmid'];
         $this->assertInstanceOf(external_value::class, $cmid);
         $this->assertSame(PARAM_INT, $cmid->type);
         $this->assertSame(VALUE_REQUIRED, $cmid->required);
 
-        // Certificate name, course, organization, social network and activity id.
-        $this->assertCount(5, array_merge(array_keys($body->keys), ['cmid']));
+        $socialmedia = $parameters->keys['socialmedia'];
+        $this->assertInstanceOf(external_value::class, $socialmedia);
+        $this->assertSame(PARAM_ALPHANUMEXT, $socialmedia->type);
+        $this->assertSame(VALUE_DEFAULT, $socialmedia->required);
+        $this->assertSame('linkedin', $socialmedia->default);
     }
 
     /**
@@ -571,10 +787,10 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
 
         $fixture = $this->create_certificate_fixture();
         $this->issue_certificate($fixture->customcert, $fixture->student);
-        set_config('enableai', 1, 'local_socialcert');
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
         $this->setUser($fixture->student);
 
-        $result = $helper::execute($this->sample_body(), $fixture->cmid);
+        $result = $helper::execute($fixture->cmid);
 
         $this->assertArrayHasKey('json', $result, 'A successful generation must return the service payload.');
         $this->assertArrayNotHasKey('ok', $result, 'A success must not carry the failure flag.');
@@ -598,11 +814,11 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
 
         $fixture = $this->create_certificate_fixture();
         $this->issue_certificate($fixture->customcert, $fixture->student);
-        set_config('enableai', 1, 'local_socialcert');
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
         $this->setUser($fixture->student);
 
         $sink = $this->redirectEvents();
-        $result = $helper::execute($this->sample_body(), $fixture->cmid);
+        $result = $helper::execute($fixture->cmid);
         $events = $sink->get_events();
         $sink->close();
 
@@ -630,17 +846,64 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $this->resetAfterTest();
         $fixture = $this->create_certificate_fixture();
         $this->disable_provider_license();
-        set_config('enableai', 1, 'local_socialcert');
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
         $this->setUser($fixture->student);
 
         $sink = $this->redirectEvents();
-        $result = ai_helper::execute($this->sample_body(), $fixture->cmid);
+        $result = ai_helper::execute($fixture->cmid);
         $events = $sink->get_events();
         $sink->close();
         $this->flush_debugging();
 
         $this->assert_business_rejection($result, 'A request made without an issued certificate');
         $this->assertSame([], $events, 'A rejected generation must leave no trace in the logs.');
+    }
+
+    /**
+     * MDL-INT-001: The function refuses to generate while the AI assistant setting is off.
+     *
+     * Hiding the card in the panel does not stop a direct call to the web service, so the setting is
+     * revalidated here and the AI service is never contacted.
+     */
+    public function test_request_is_rejected_when_the_assistant_setting_is_off(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        set_config('aiassistant_enabled', 0, 'local_socialcert');
+        $this->setUser($fixture->student);
+
+        $sink = $this->redirectEvents();
+        $result = $helper::execute($fixture->cmid, 'linkedin');
+        $events = $sink->get_events();
+        $sink->close();
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'aiassistantdisabled');
+        $this->assertSame(get_string('aiassistantdisabled', 'local_socialcert'), $result['message']);
+        $this->assertSame([], $helper::$client->requests, 'The service must not be contacted while the assistant is off.');
+        $this->assertSame([], $events, 'A rejected generation must leave no trace in the logs.');
+    }
+
+    /**
+     * MDL-INT-001: The function generates while the AI assistant setting was never stored.
+     */
+    public function test_request_reaches_the_service_when_the_assistant_setting_is_unset(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        unset_config('aiassistant_enabled', 'local_socialcert');
+        $this->setUser($fixture->student);
+
+        $result = $helper::execute($fixture->cmid, 'linkedin');
+
+        $this->assertArrayHasKey('json', $result);
+        $this->assertCount(1, $helper::$client->requests);
     }
 
     /**
@@ -654,7 +917,7 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $fixture = $this->create_certificate_fixture();
         $this->issue_certificate($fixture->customcert, $fixture->student);
         $this->disable_provider_license();
-        set_config('enableai', 1, 'local_socialcert');
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
 
         $roleid = $this->getDataGenerator()->create_role(['shortname' => 'socialcertaidenied']);
         assign_capability('local/socialcert:useaiassistant', CAP_PROHIBIT, $roleid, $fixture->modcontext->id, true);
@@ -667,7 +930,7 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         // assistant, and it happens before the AI HTTP client is built.
         $this->assertTrue(has_capability('mod/customcert:view', $fixture->modcontext));
 
-        $result = ai_helper::execute($this->sample_body(), $fixture->cmid);
+        $result = ai_helper::execute($fixture->cmid);
         $this->flush_debugging();
 
         $this->assert_business_rejection($result, 'A request made without the capability of the assistant');
