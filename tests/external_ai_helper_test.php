@@ -121,24 +121,6 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
     }
 
     /**
-     * Turn on the request limit of the provider for this plugin.
-     *
-     * Generation fails closed unless that limit is active, so every test that exercises the
-     * business rules or the client starts with it on.
-     *
-     * @return void
-     */
-    private function enable_request_limit(): void {
-        set_config('ratelimit_local_socialcert_requests_enable', 1, 'aiprovider_datacurso');
-        set_config('ratelimit_local_socialcert_requests_limit', 10, 'aiprovider_datacurso');
-        set_config(
-            'ratelimit_local_socialcert_requests_window',
-            json_encode(['value' => 1, 'unit' => 'hours']),
-            'aiprovider_datacurso'
-        );
-    }
-
-    /**
      * Discard the debugging message that execute() emits for every caught exception.
      *
      * @return void
@@ -166,8 +148,6 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
 
         // A fresh stub per test, so the requests and the failure of one test never leak into another.
         testable_ai_helper::$client = new stub_ai_services_api();
-
-        $this->enable_request_limit();
 
         return testable_ai_helper::class;
     }
@@ -553,7 +533,6 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $fixture = $this->create_certificate_fixture();
         $this->issue_certificate($fixture->customcert, $fixture->student);
         $this->disable_provider_license();
-        $this->enable_request_limit();
 
         $this->setUser($fixture->student);
 

@@ -19,8 +19,8 @@ namespace local_socialcert\local;
 /**
  * Reads the usage limit the Datacurso AI provider applies to this plugin.
  *
- * The plugin applies no usage limit of its own and blocks generation until the request limit is on.
- * Every generation of the AI assistant spends credits of the provider licence, and the ceilings are the per plugin limits of the
+ * Since 1.1.8 the plugin applies no usage limit of its own: every generation of the AI assistant
+ * spends credits of the provider licence, and the ceilings are the per plugin limits of the
  * provider, which an administrator enables on the plugin settings page of the provider. There are
  * two: the credit limit, which the provider service enforces once the AI has answered, and the
  * request limit, which the provider enforces in Moodle under a lock before the request leaves, so

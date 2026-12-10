@@ -32,7 +32,6 @@ use core_external\external_value;
 use aiprovider_datacurso\httpclient\ai_services_api;
 use local_socialcert\event\ai_text_generated;
 use local_socialcert\local\ai_assistant;
-use local_socialcert\local\provider_limit;
 use local_socialcert\output\main_panel;
 
 /**
@@ -161,18 +160,6 @@ class ai_helper extends external_api {
             ]);
             if (!$hasissue) {
                 throw new \moodle_exception('nocertificateissued', 'local_socialcert');
-            }
-
-            // The credits are only protected while the request limit of the provider is on, and it
-            // ships off. Generation therefore fails closed: the client is not contacted unless the
-            // provider reports that limit as active. The plugin keeps no counter of its own, it only
-            // reads the state of the provider, and the learner is told nothing about the configuration.
-            $limitstate = provider_limit::get_state()['state'];
-            if (
-                $limitstate === provider_limit::STATE_UNPROTECTED
-                || $limitstate === provider_limit::STATE_CREDIT_ONLY
-            ) {
-                throw new \moodle_exception('airequestlimitrequired', 'local_socialcert');
             }
 
             // The inputs of the prompt come from the same source the assistant card renders them

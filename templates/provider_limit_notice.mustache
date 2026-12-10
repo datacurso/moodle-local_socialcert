@@ -21,8 +21,9 @@
 
     The plugin applies no usage limit of its own. While the assistant is on, the alert is green with
     the limits when the provider request limit is on for this plugin; amber when only the credit
-    limit is on (simultaneous requests can exceed it); red when neither is on; and an informational
-    note while the assistant is off. In the amber and red states generation is blocked. Every state has a button to the provider settings of this
+    limit is on (simultaneous requests can exceed it); red when neither is on (the administrator turned
+    the default limit of 5 requests per user per hour off); and an informational note while the
+    assistant is off. The alert only informs: it never blocks the assistant. Every state has a button to the provider settings of this
     plugin. It is rendered by local_socialcert\local\admin\provider_limit_notice on every load of
     the settings page.
 

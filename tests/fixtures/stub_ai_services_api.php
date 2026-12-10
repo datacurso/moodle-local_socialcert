@@ -53,6 +53,9 @@ class stub_ai_services_api extends ai_services_api {
     /** @var array[] Requests received by the stub, in order. */
     public array $requests = [];
 
+    /** @var bool Whether the stub counts the request in the request limit of the provider before recording it. */
+    public bool $enforcelimit = false;
+
     /** @var \Throwable|null Failure every request of the stub raises once it has been recorded. */
     public ?\Throwable $failure = null;
 
@@ -76,6 +79,19 @@ class stub_ai_services_api extends ai_services_api {
      * @throws \Throwable The failure configured by the test, when there is one.
      */
     public function request(string $method, string $path, array $body = []): ?array {
+        if ($this->enforcelimit) {
+            // Same order as the real client: the request limit of the provider is counted before anything is
+            // recorded or sent, and a refusal reaches the caller as the provider rate limit error.
+            global $USER;
+            $resetat = \aiprovider_datacurso\local\request_limiter::consume_for_path($path, (int) $USER->id);
+            if ($resetat > 0) {
+                throw new \moodle_exception('error_ratelimit_exceeded', 'aiprovider_datacurso', '', userdate(
+                    $resetat,
+                    get_string('strftimedatetime', 'langconfig')
+                ));
+            }
+        }
+
         $this->requests[] = ['method' => $method, 'path' => $path, 'body' => $body];
 
         if ($this->failure !== null) {
