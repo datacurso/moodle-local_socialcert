@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### 🔧 Changed
+
+- SOCIALCERT-PRIV-002: the privacy reason no longer says that the plugin stores no personal data without qualification; it states that nothing is stored in the site database and that the pseudonym used by the Datacurso AI Provider is sent to the external service. The declaration of the Datacurso AI service and of its user identifier now state that this is the same pseudonym the Datacurso AI Provider uses for every Datacurso AI plugin and that access and erasure requests identify the user through it. Translated in the seven language packs (`tests/privacy_provider_test.php`)
+
 ## [1.1.11] - 2026-12-01
 
 **Compatibility note:** This version is compatible only with **Moodle 4.5**.
