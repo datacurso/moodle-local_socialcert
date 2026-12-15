@@ -681,10 +681,12 @@ function ai_response(socialmedia, errorarray, cmid) {
         // Remote content: rendered as plain text only.
         return resolve({fulltext: parsed.reply, done: true, plugintext: false});
       } else {
-        // The provider already returns a clear, localized message (with retry time) for the rate
-        // limit, so show it as-is instead of the generic fallback. It still comes from the remote
-        // provider, so it is rendered as plain text.
-        if (response.errorcode === 'error_ratelimit_exceeded' && response.message) {
+        // The provider already returns a clear, localized message for the rate limit (with the retry
+        // time) and for a request that is still running, so show it as-is instead of the generic
+        // fallback. It still comes from the remote provider, so it is rendered as plain text.
+        const providermessage = response.errorcode === 'error_ratelimit_exceeded'
+          || response.errorcode === 'error_request_in_progress';
+        if (providermessage && response.message) {
           return resolve({fulltext: response.message, done: false, plugintext: false});
         }
         // A disabled provider comes with the plugin's own message for the learner (contact the

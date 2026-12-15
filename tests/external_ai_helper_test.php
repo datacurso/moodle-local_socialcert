@@ -422,6 +422,28 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * A request already running reaches the panel with its code and the provider message, so the panel can show it.
+     */
+    public function test_request_in_progress_reaches_the_panel_with_its_code_and_message(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $failure = new \aiprovider_datacurso\local\request_in_progress(time() + 5);
+        $helper::$client->failure = $failure;
+
+        $result = $helper::execute($fixture->cmid);
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'error_request_in_progress');
+        $this->assertSame($failure->getMessage(), $result['message']);
+    }
+
+    /**
      * A disabled AI provider is explained to the learner with a message written for them.
      *
      * The message of the provider names the administration path, which a learner cannot use, so
