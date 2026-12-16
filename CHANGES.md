@@ -3,6 +3,7 @@
 ### 🔧 Changed
 
 - The AI assistant relies on the request limit of the Datacurso AI Provider, which is now on by default with a documented value of 5 requests per user per hour (SOCIALCERT-SEC-002-RESIDUAL-002). A site that never configured the limit does not get an error: the default applies, and an administrator can change it or turn it off on the provider settings page of this plugin. The settings notice and the security check only inform and never block the assistant; their texts and the README state the default. New tests cover that an unconfigured site is not refused and that request N+1 of one user is refused before the AI client is contacted, with the retry time (`tests/external_ai_helper_request_limit_test.php`)
+- SOCIALCERT-PRIV-002: the privacy reason no longer says that the plugin stores no personal data without qualification; it states that nothing is stored in the site database and that the pseudonym used by the Datacurso AI Provider is sent to the external service. The declaration of the Datacurso AI service and of its user identifier now state that this is the same pseudonym the Datacurso AI Provider uses for every Datacurso AI plugin and that access and erasure requests identify the user through it. Translated in the seven language packs (`tests/privacy_provider_test.php`)
 
 ## [1.1.11] - 2026-12-01
 
