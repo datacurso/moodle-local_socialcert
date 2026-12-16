@@ -101,6 +101,8 @@ final class providerratelimit_test extends \advanced_testcase {
     public function test_error_when_the_assistant_is_on_and_the_provider_limit_is_off(): void {
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         $this->set_provider_limit(0);
+        // The request limit is on by default, so the site turns it off on purpose.
+        $this->set_request_limit(0);
 
         $check = new providerratelimit();
         $result = $check->get_result();
@@ -121,6 +123,8 @@ final class providerratelimit_test extends \advanced_testcase {
     public function test_error_when_the_provider_limit_is_enabled_with_zero_credits(): void {
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         $this->set_provider_limit(1, 0);
+        // The request limit is on by default, so the site turns it off on purpose.
+        $this->set_request_limit(0);
 
         $this->assertSame(result::ERROR, (new providerratelimit())->get_result()->get_status());
     }
@@ -177,6 +181,8 @@ final class providerratelimit_test extends \advanced_testcase {
     public function test_error_when_the_assistant_setting_was_never_stored(): void {
         unset_config('aiassistant_enabled', 'local_socialcert');
         $this->set_provider_limit(0);
+        // The request limit is on by default, so the site turns it off on purpose.
+        $this->set_request_limit(0);
 
         $this->assertSame(result::ERROR, (new providerratelimit())->get_result()->get_status());
     }

@@ -1,3 +1,12 @@
+## [1.1.12] - 2026-12-15
+
+**Compatibility note:** This version is compatible only with **Moodle 4.5**.
+
+### 🔧 Changed
+
+- SOCIALCERT-SEC-002-RESIDUAL-002: the AI assistant relies on the per plugin request limit of the Datacurso AI Provider, which the provider turns on by default with a documented value of 5 requests per user per hour. A site that never configured the limit does not get an error: the default applies, and an administrator can change the value or turn the limit off on the plugin settings page of the provider. The settings notice and the security check **Usage limit of the Share Certificate AI assistant** only inform and never block the assistant; they state the default, and they turn red only when an administrator turned the request limit off on purpose. The README and the strings of the notice, the check and the **Enable AI assistant** setting state the default, translated in the seven language packs. New tests cover that an unconfigured site is not refused and that request N+1 of one user is refused before the AI client is contacted, with the retry time (`tests/external_ai_helper_request_limit_test.php`, `tests/check/providerratelimit_test.php`, `tests/plugin_compliance_test.php`)
+- SOCIALCERT-PRIV-002-RESIDUAL-001: the privacy reason no longer says that the plugin stores no personal data without qualification; it states that nothing is stored in the site database and that the pseudonym used by the Datacurso AI Provider is sent to the external service. The declaration of the Datacurso AI service and of its user identifier now state that this is the same pseudonym the Datacurso AI Provider uses for every Datacurso AI plugin and that access and erasure requests identify the user through it. Translated in the seven language packs (`tests/privacy_provider_test.php`)
+
 ## [1.1.11] - 2026-12-01
 
 **Compatibility note:** This version is compatible only with **Moodle 4.5**.
