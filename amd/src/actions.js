@@ -404,6 +404,21 @@ function removeCaret(el) {
 const CREDITS_ERROR_CODES = ['notenoughtokens'];
 
 /**
+ * Error codes of the AI provider whose message is written for the learner and is shown as it comes.
+ *
+ * They are the codes of the refusals of the request limit of the services (rate limit with the retry time, request
+ * already running, license over its site limit, request counter unavailable, signature not accepted).
+ * @type {string[]}
+ */
+const PROVIDER_MESSAGE_ERRORCODES = [
+  'error_ratelimit_exceeded',
+  'error_request_in_progress',
+  'request_site_limit_reached',
+  'request_limit_unavailable',
+  'request_signature_invalid',
+];
+
+/**
  * Error codes of the AI provider that mean the licence is not allowed to generate.
  *
  * 'forbidden' (unknown rejection of the licence) and 'invalidlicensekey' (expired or invalid key)
@@ -682,10 +697,10 @@ function ai_response(socialmedia, errorarray, cmid) {
         return resolve({fulltext: parsed.reply, done: true, plugintext: false});
       } else {
         // The provider already returns a clear, localized message for the rate limit (with the retry
-        // time) and for a request that is still running, so show it as-is instead of the generic
-        // fallback. It still comes from the remote provider, so it is rendered as plain text.
-        const providermessage = response.errorcode === 'error_ratelimit_exceeded'
-          || response.errorcode === 'error_request_in_progress';
+        // time), for a request that is still running, for a license over its site limit, for an
+        // unavailable request counter and for a refused signature, so show it as-is instead of the
+        // generic fallback. It still comes from the remote provider, so it is rendered as plain text.
+        const providermessage = PROVIDER_MESSAGE_ERRORCODES.includes(response.errorcode);
         if (providermessage && response.message) {
           return resolve({fulltext: response.message, done: false, plugintext: false});
         }
