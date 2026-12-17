@@ -2,6 +2,7 @@
 
 ### 🔧 Changed
 
+- The request limit is no longer counted in Moodle: the Datacurso services count it in one single counter and the plugin only reads the limit the provider registers (`provider_limit::get_request_limit()`), so the security check and the settings notice keep working with the provider that removes the local counter.
 - The AI assistant relies on the request limit of the Datacurso AI Provider, which is now on by default with a documented value of 5 requests per user per hour (SOCIALCERT-SEC-002-RESIDUAL-002). A site that never configured the limit does not get an error: the default applies, and an administrator can change it or turn it off on the provider settings page of this plugin. The settings notice and the security check only inform and never block the assistant; their texts and the README state the default. New tests cover that an unconfigured site is not refused and that request N+1 of one user is refused before the AI client is contacted, with the retry time (`tests/external_ai_helper_request_limit_test.php`)
 
 ## [1.1.11] - 2026-12-01

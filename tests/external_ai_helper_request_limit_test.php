@@ -30,10 +30,11 @@ require_once(__DIR__ . '/fixtures/customcert_dependency_trait.php');
 /**
  * The AI text generation external function and the request limit of the provider.
  *
- * The request limit is counted by the Datacurso AI provider, before the request leaves Moodle, and
- * it is on by default (SOCIALCERT-SEC-002-RESIDUAL-002, option 3: on by default with a documented
- * value of 5 per user per hour). The plugin keeps no counter of its own and never refuses a call
- * because a limit is not configured: it only reports the provider refusal, with the retry time.
+ * The request limit is registered by the Datacurso AI provider with the services, which count it in one
+ * counter, and it is on by default (SOCIALCERT-SEC-002-RESIDUAL-002, option 3: on by default with a
+ * documented value of 5 per user per hour). Neither the plugin nor Moodle counts requests, and the plugin
+ * never refuses a call because a limit is not configured: it only reports the refusal of the service,
+ * with the retry time.
  *
  * @package    local_socialcert
  * @category   test
@@ -155,71 +156,6 @@ final class external_ai_helper_request_limit_test extends \externallib_advanced_
         $this->assertArrayNotHasKey('errorcode', $result);
         $this->assertCount(1, testable_ai_helper::$client->requests, 'The AI client must be contacted.');
         $this->assertDebuggingNotCalled();
-    }
-
-    /**
-     * With the request limit on, request N+1 of one user is refused before the client is called.
-     */
-    public function test_request_over_the_limit_is_refused_before_the_client_is_called(): void {
-        global $DB;
-
-        $this->resetAfterTest();
-        $helper = $this->load_helper();
-        $fixture = $this->create_fixture();
-        $this->set_limits(true, false);
-        testable_ai_helper::$client->enforcelimit = true;
-        $this->setUser($fixture->student);
-
-        // The limit stored by set_limits() is 10 per hour.
-        for ($i = 1; $i <= 10; $i++) {
-            $result = $helper::execute($fixture->cmid);
-            $this->assertArrayHasKey('json', $result, "Request {$i} is inside the limit.");
-        }
-        $this->assertCount(10, testable_ai_helper::$client->requests);
-
-        $sink = $this->redirectEvents();
-        $result = $helper::execute($fixture->cmid);
-        $events = $sink->get_events();
-        $sink->close();
-        $this->resetDebugging();
-
-        $this->assertFalse($result['ok']);
-        $this->assertArrayNotHasKey('json', $result);
-        $this->assertSame('error_ratelimit_exceeded', $result['errorcode']);
-        $windowstart = (int) $DB->get_field(
-            'aiprovider_datacurso_reqlimit',
-            'windowstart',
-            ['userid' => $fixture->student->id, 'service' => 'local_socialcert']
-        );
-        $this->assertStringContainsString(
-            userdate($windowstart + HOURSECS, get_string('strftimedatetime', 'langconfig')),
-            $result['message'],
-            'The message tells the learner when to try again.'
-        );
-        $this->assertCount(10, testable_ai_helper::$client->requests, 'The refused request never reaches the client.');
-        $this->assertCount(0, $events, 'A refused call generates nothing, so nothing is logged.');
-    }
-
-    /**
-     * The counter is per user: one user reaching the limit does not block another.
-     */
-    public function test_the_limit_is_counted_per_user(): void {
-        $this->resetAfterTest();
-        $helper = $this->load_helper();
-        $first = $this->create_fixture();
-        $second = $this->create_fixture();
-        $this->set_limits(true, false);
-        set_config('ratelimit_local_socialcert_requests_limit', 1, 'aiprovider_datacurso');
-        testable_ai_helper::$client->enforcelimit = true;
-
-        $this->setUser($first->student);
-        $this->assertArrayHasKey('json', $helper::execute($first->cmid));
-        $refused = $helper::execute($first->cmid);
-        $this->resetDebugging();
-        $this->assertSame('error_ratelimit_exceeded', $refused['errorcode']);
-
-        $this->setUser($second->student);
-        $this->assertArrayHasKey('json', $helper::execute($second->cmid));
     }
 
     /**
