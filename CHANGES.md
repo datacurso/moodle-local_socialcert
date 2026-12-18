@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+
+## [1.1.12] - 2026-12-18
+
+Request limit v2, privacy fixes and clearer messages when the AI usage limit is reached. The AI provider now words the refusals in plain language and tells the moment to try again as "today at 9:03 PM", "tomorrow at 8:00 AM" or "on Monday 21 December at 8:00 AM", in the time zone and language of the user, without the year.
+
 ### 🔧 Changed
 
 - The refusal of an unavailable request counter reaches the panel under the code `request_limit_unavailable` (the provider raises it as a generic HTTP error), so the learner sees the provider message instead of the generic error (`external_ai_helper_test::test_request_counter_unavailable_reaches_the_panel_with_its_code_and_message`)
