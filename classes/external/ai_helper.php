@@ -199,6 +199,11 @@ class ai_helper extends external_api {
             if ($e instanceof \moodle_exception) {
                 // The code lets the panel classify the failure (credits, licence, rate limit).
                 $result['errorcode'] = $e->errorcode;
+                if ($e instanceof \aiprovider_datacurso\local\request_limit_unavailable) {
+                    // The provider raises this refusal under the code of its generic HTTP error, which the panel
+                    // does not list; report the code of the refusal so the panel shows the provider message.
+                    $result['errorcode'] = 'request_limit_unavailable';
+                }
 
                 // Only the messages written for the user of the panel are shown as they are: the
                 // provider localizes the rate limit message with the retry time, and this plugin

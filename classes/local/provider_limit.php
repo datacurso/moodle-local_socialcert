@@ -23,7 +23,7 @@ namespace local_socialcert\local;
  * spends credits of the provider licence, and the ceilings are the per plugin limits of the
  * provider, which an administrator enables on the plugin settings page of the provider. There are
  * two: the credit limit, which the provider service enforces once the AI has answered, and the
- * request limit, which the provider enforces in Moodle under a lock before the request leaves, so
+ * request limit, which the Datacurso services count in one single counter, so
  * simultaneous requests of one user cannot exceed it. The settings page and the security check
  * read both through this class so they report the same state, taken from the provider API.
  *
@@ -75,7 +75,7 @@ final class provider_limit {
     /**
      * Returns the request limit the provider applies to this plugin, or null when none applies.
      *
-     * The limit exists only in providers that count requests before sending them and only for the
+     * The limit exists only in providers that register it with the services, which count it, and only for the
      * services they support, so an older provider, an unsupported service and a disabled limit are
      * all reported as "no request limit".
      *
@@ -83,7 +83,7 @@ final class provider_limit {
      */
     public static function get_request_limit(): ?array {
         $classes = [
-            \aiprovider_datacurso\local\request_limiter::class,
+            \aiprovider_datacurso\local\request_limit_defaults::class,
             \aiprovider_datacurso\local\limit_settings::class,
         ];
         foreach ($classes as $class) {
@@ -92,7 +92,7 @@ final class provider_limit {
             }
         }
 
-        if (!\aiprovider_datacurso\local\request_limiter::is_supported(self::SERVICE)) {
+        if (!\aiprovider_datacurso\local\request_limit_defaults::has_counter(self::SERVICE)) {
             return null;
         }
 

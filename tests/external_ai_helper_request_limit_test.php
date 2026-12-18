@@ -19,6 +19,7 @@ namespace local_socialcert;
 use local_socialcert\fixtures\customcert_dependency_trait;
 use local_socialcert\fixtures\stub_ai_services_api;
 use local_socialcert\fixtures\testable_ai_helper;
+use local_socialcert\local\provider_limit;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -27,13 +28,13 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
 require_once(__DIR__ . '/fixtures/customcert_dependency_trait.php');
 
 /**
- * The AI text generation external function applies no usage limit of its own.
+ * The AI text generation external function and the request limit of the provider.
  *
- * Version 1.1.7 refused calls over a per user hourly quota (SOCIALCERT-SEC-002). Since 1.1.8 the
- * usage limit is the per plugin limit of the Datacurso AI provider, enforced by the provider for
- * every plugin that depends on it, so every call that passes the business checks of the function
- * reaches the provider client. This test pins that behaviour so a local quota does not come back
- * unnoticed; the administrator warnings about the provider limit are tested elsewhere.
+ * The request limit is registered by the Datacurso AI provider with the services, which count it in one
+ * counter, and it is on by default (SOCIALCERT-SEC-002-RESIDUAL-002, option 3: on by default with a
+ * documented value of 5 per user per hour). Neither the plugin nor Moodle counts requests, and the plugin
+ * never refuses a call because a limit is not configured: it only reports the refusal of the service,
+ * with the retry time.
  *
  * @package    local_socialcert
  * @category   test
@@ -41,10 +42,10 @@ require_once(__DIR__ . '/fixtures/customcert_dependency_trait.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_socialcert\external\ai_helper
  */
-final class external_ai_helper_no_local_limit_test extends \externallib_advanced_testcase {
+final class external_ai_helper_request_limit_test extends \externallib_advanced_testcase {
     use customcert_dependency_trait;
 
-    /** @var int Consecutive calls of one student, above the former default quota of 10 per hour. */
+    /** @var int Consecutive calls of one student with no limit in force. */
     private const CALLS = 12;
 
     /**
@@ -64,8 +65,33 @@ final class external_ai_helper_no_local_limit_test extends \externallib_advanced
         require_once($CFG->dirroot . '/local/socialcert/tests/fixtures/testable_ai_helper.php');
         testable_ai_helper::$client = new stub_ai_services_api();
         set_config('aiassistant_enabled', 1, 'local_socialcert');
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
 
         return testable_ai_helper::class;
+    }
+
+    /**
+     * Store the limits of the provider for this plugin.
+     *
+     * @param bool $request Whether the request limit is on.
+     * @param bool $credit Whether the credit limit is on.
+     * @return void
+     */
+    private function set_limits(bool $request, bool $credit): void {
+        set_config('ratelimit_local_socialcert_requests_enable', (int) $request, 'aiprovider_datacurso');
+        set_config('ratelimit_local_socialcert_requests_limit', 10, 'aiprovider_datacurso');
+        set_config(
+            'ratelimit_local_socialcert_requests_window',
+            json_encode(['value' => 1, 'unit' => 'hours']),
+            'aiprovider_datacurso'
+        );
+        set_config('ratelimit_local_socialcert_enable', (int) $credit, 'aiprovider_datacurso');
+        set_config('ratelimit_local_socialcert_limit', 100, 'aiprovider_datacurso');
+        set_config(
+            'ratelimit_local_socialcert_window',
+            json_encode(['value' => 1, 'unit' => 'hours']),
+            'aiprovider_datacurso'
+        );
     }
 
     /**
@@ -93,12 +119,53 @@ final class external_ai_helper_no_local_limit_test extends \externallib_advanced
     }
 
     /**
-     * Every authorized call reaches the provider: no counter, lock or quota of the plugin stops it.
+     * Data provider: the provider states in which the site has no request limit in force.
+     *
+     * @return array[] Label => [request limit on, credit limit on, expected state].
      */
-    public function test_every_authorized_call_reaches_the_provider(): void {
+    public static function unprotected_states_provider(): array {
+        return [
+            'request limit off, no limit at all' => [false, false, provider_limit::STATE_UNPROTECTED],
+            'request limit off, credit limit only' => [false, true, provider_limit::STATE_CREDIT_ONLY],
+        ];
+    }
+
+    /**
+     * An unconfigured site must not error: the plugin never refuses a call for lack of a limit.
+     *
+     * @dataProvider unprotected_states_provider
+     * @param bool $request Whether the request limit is on.
+     * @param bool $credit Whether the credit limit is on.
+     * @param string $state State the provider must report for the scenario.
+     */
+    public function test_call_is_not_refused_when_no_request_limit_is_configured(
+        bool $request,
+        bool $credit,
+        string $state
+    ): void {
         $this->resetAfterTest();
         $helper = $this->load_helper();
         $fixture = $this->create_fixture();
+        $this->set_limits($request, $credit);
+        $this->assertSame($state, provider_limit::get_state()['state']);
+        $this->setUser($fixture->student);
+
+        $result = $helper::execute($fixture->cmid);
+
+        $this->assertArrayHasKey('json', $result);
+        $this->assertArrayNotHasKey('errorcode', $result);
+        $this->assertCount(1, testable_ai_helper::$client->requests, 'The AI client must be contacted.');
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * With no limit in force every authorized call reaches the provider, with no local counter.
+     */
+    public function test_every_authorized_call_reaches_the_provider_when_no_limit_is_in_force(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_helper();
+        $fixture = $this->create_fixture();
+        $this->set_limits(false, false);
         $this->setUser($fixture->student);
 
         $sink = $this->redirectEvents();
@@ -124,17 +191,24 @@ final class external_ai_helper_no_local_limit_test extends \externallib_advanced
     }
 
     /**
-     * The plugin no longer ships a usage limit setting nor the messages of a local refusal.
+     * The plugin does not ship a usage limit setting nor the messages of a local counter or a gate.
      */
     public function test_the_plugin_declares_no_local_limit(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
 
         $manager = get_string_manager();
-        foreach (['airatelimit', 'airatelimit_desc', 'error_ratelimit_busy', 'error_ratelimit_exceeded'] as $identifier) {
+        $removed = [
+            'airatelimit',
+            'airatelimit_desc',
+            'error_ratelimit_busy',
+            'error_ratelimit_exceeded',
+            'airequestlimitrequired',
+        ];
+        foreach ($removed as $identifier) {
             $this->assertFalse(
                 $manager->string_exists($identifier, 'local_socialcert'),
-                "The string '{$identifier}' belongs to the removed local limit."
+                "The string '{$identifier}' belongs to a local limit or gate the plugin does not have."
             );
         }
     }
