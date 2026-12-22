@@ -22,8 +22,8 @@ use local_socialcert\local\provider_limit;
  * Settings page notice that tells whether the provider usage limit protects the AI credits.
  *
  * It is a description, not a stored setting: it renders the current state of the provider limit
- * every time the page is shown: green with the limits when the request limit is on, amber when
- * only the credit limit is on (simultaneous requests can exceed it), red when neither is on, each
+ * every time the page is shown: green with the limits that apply; when the provider is too old to have
+ * the request limit, amber if only the credit limit is on and red if none is, each
  * with a link to the provider settings of this plugin, and an informational note while the
  * assistant is off (no credit can be spent, so neither alarm nor approval applies). It sits right
  * above the switch of the assistant, so an administrator cannot enable the assistant without

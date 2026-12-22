@@ -231,6 +231,20 @@ final class privacy_provider_test extends \advanced_testcase {
     }
 
     /**
+     * SOCIALCERT-PRIV-002: the declaration only states periods the services apply, and the automatic erasure and
+     * export of the AI Provider, in every language pack.
+     */
+    public function test_ai_service_declares_the_periods_the_services_apply(): void {
+        foreach (['en', 'es', 'de', 'fr', 'id', 'pt', 'ru'] as $lang) {
+            $text = get_string_manager()->get_string('privacy:metadata:aiservice', 'local_socialcert', null, $lang);
+            $this->assertMatchesRegularExpression('/\b90\b/', $text, $lang);
+            $this->assertMatchesRegularExpression('/\b400\b/', $text, $lang);
+            $this->assertDoesNotMatchRegularExpression('/\b55\b/', $text, $lang);
+        }
+        $this->assertStringContainsString('erases and exports', get_string('privacy:metadata:aiservice', 'local_socialcert'));
+    }
+
+    /**
      * Share links built with and without an expiration date.
      *
      * @return array[] Expiry timestamp passed to the builder, or null for none.

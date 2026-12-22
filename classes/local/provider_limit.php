@@ -21,11 +21,12 @@ namespace local_socialcert\local;
  *
  * Since 1.1.8 the plugin applies no usage limit of its own: every generation of the AI assistant
  * spends credits of the provider licence, and the ceilings are the per plugin limits of the
- * provider, which an administrator enables on the plugin settings page of the provider. There are
- * two: the credit limit, which the provider service enforces once the AI has answered, and the
- * request limit, which the Datacurso services count in one single counter, so
- * simultaneous requests of one user cannot exceed it. The settings page and the security check
- * read both through this class so they report the same state, taken from the provider API.
+ * provider. There are two: the credit limit, which an administrator enables on the plugin settings
+ * page of the provider and the service enforces once the AI has answered, and the request limit,
+ * which the Datacurso services always enforce in one single counter, so simultaneous requests of one
+ * user cannot exceed it. The administrator can only make it stricter than its default. The settings
+ * page and the security check read both through this class so they report the same state, taken from
+ * the provider API.
  *
  * @package    local_socialcert
  * @copyright  2026 Datacurso
@@ -38,13 +39,13 @@ final class provider_limit {
     /** @var string The assistant cannot spend credits, so no limit is needed. */
     public const STATE_ASSISTANT_OFF = 'assistantoff';
 
-    /** @var string The assistant is on and the request limit is on. */
+    /** @var string The assistant is on and the request limit applies. */
     public const STATE_PROTECTED = 'protected';
 
-    /** @var string The assistant is on, only the credit limit is on: simultaneous requests can exceed it. */
+    /** @var string The provider is too old to have the request limit and only the credit limit is on. */
     public const STATE_CREDIT_ONLY = 'creditonly';
 
-    /** @var string The assistant is on and no limit is on. */
+    /** @var string The provider is too old to have the request limit and no credit limit is on. */
     public const STATE_UNPROTECTED = 'unprotected';
 
     /**
@@ -73,11 +74,12 @@ final class provider_limit {
     }
 
     /**
-     * Returns the request limit the provider applies to this plugin, or null when none applies.
+     * Returns the request limit that applies to this plugin, or null when the provider has none.
      *
-     * The limit exists only in providers that register it with the services, which count it, and only for the
-     * services they support, so an older provider, an unsupported service and a disabled limit are
-     * all reported as "no request limit".
+     * The limit exists only in providers that register it with the services, which count it, so an older provider is
+     * reported as "no request limit". The services accept the limit stored in Moodle only when it is at least as
+     * strict as the default (not more requests and not a shorter window); a looser one, or the limit switched off,
+     * leaves the default in force. The same rule is applied here, so the limit reported is the one enforced.
      *
      * @return array|null Requests per user (key limit) and window in seconds (key windowseconds), or null.
      */
@@ -96,16 +98,29 @@ final class provider_limit {
             return null;
         }
 
+        $default = self::as_limit(\aiprovider_datacurso\local\request_limit_defaults::get(self::SERVICE));
         $settings = \aiprovider_datacurso\local\limit_settings::get_request_settings(self::SERVICE);
-        if (empty($settings['enable']) || (int) $settings['limit'] < 1) {
-            return null;
-        }
+        $stored = self::as_limit($settings);
+        $accepted = !empty($settings['enable'])
+            && $stored['limit'] >= 1
+            && $stored['limit'] <= $default['limit']
+            && $stored['windowseconds'] >= $default['windowseconds'];
 
+        return $accepted ? $stored : $default;
+    }
+
+    /**
+     * Requests and window in seconds of a limit as the provider describes it.
+     *
+     * @param array $limit Limit with the keys limit, windowvalue and windowunit.
+     * @return array Requests per user (key limit) and window in seconds (key windowseconds).
+     */
+    private static function as_limit(array $limit): array {
         return [
-            'limit' => (int) $settings['limit'],
+            'limit' => (int) $limit['limit'],
             'windowseconds' => \aiprovider_datacurso\local\limit_settings::window_seconds(
-                (int) $settings['windowvalue'],
-                (string) $settings['windowunit']
+                (int) $limit['windowvalue'],
+                (string) $limit['windowunit']
             ),
         ];
     }
@@ -119,16 +134,30 @@ final class provider_limit {
         $credit = self::get();
         $request = self::get_request_limit();
 
-        $state = self::STATE_UNPROTECTED;
-        if (!self::is_assistant_on()) {
-            $state = self::STATE_ASSISTANT_OFF;
-        } else if ($request !== null) {
-            $state = self::STATE_PROTECTED;
-        } else if ($credit !== null) {
-            $state = self::STATE_CREDIT_ONLY;
+        return [
+            'state' => self::state_of(self::is_assistant_on(), $request, $credit),
+            'credit' => $credit,
+            'request' => $request,
+        ];
+    }
+
+    /**
+     * State that corresponds to the limits that apply.
+     *
+     * @param bool $assistanton Whether the assistant can spend credits.
+     * @param array|null $request Request limit that applies, or null when the provider has none.
+     * @param array|null $credit Credit limit that applies, or null.
+     * @return string One of the STATE_ constants.
+     */
+    public static function state_of(bool $assistanton, ?array $request, ?array $credit): string {
+        if (!$assistanton) {
+            return self::STATE_ASSISTANT_OFF;
+        }
+        if ($request !== null) {
+            return self::STATE_PROTECTED;
         }
 
-        return ['state' => $state, 'credit' => $credit, 'request' => $request];
+        return $credit !== null ? self::STATE_CREDIT_ONLY : self::STATE_UNPROTECTED;
     }
 
     /**

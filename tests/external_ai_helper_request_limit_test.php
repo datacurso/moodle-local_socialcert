@@ -31,8 +31,8 @@ require_once(__DIR__ . '/fixtures/customcert_dependency_trait.php');
  * The AI text generation external function and the request limit of the provider.
  *
  * The request limit is registered by the Datacurso AI provider with the services, which count it in one
- * counter, and it is on by default (SOCIALCERT-SEC-002-RESIDUAL-002, option 3: on by default with a
- * documented value of 5 per user per hour). Neither the plugin nor Moodle counts requests, and the plugin
+ * counter, and it is on by default with a documented value of 5 per user per hour
+ * (SOCIALCERT-SEC-002-RESIDUAL-002). Neither the plugin nor Moodle counts requests, and the plugin
  * never refuses a call because a limit is not configured: it only reports the refusal of the service,
  * with the retry time.
  *
@@ -45,7 +45,7 @@ require_once(__DIR__ . '/fixtures/customcert_dependency_trait.php');
 final class external_ai_helper_request_limit_test extends \externallib_advanced_testcase {
     use customcert_dependency_trait;
 
-    /** @var int Consecutive calls of one student with no limit in force. */
+    /** @var int Consecutive calls of one student, more than the default limit. */
     private const CALLS = 12;
 
     /**
@@ -119,35 +119,30 @@ final class external_ai_helper_request_limit_test extends \externallib_advanced_
     }
 
     /**
-     * Data provider: the provider states in which the site has no request limit in force.
+     * Data provider: the request limit switched off in Moodle, with and without the credit limit.
      *
-     * @return array[] Label => [request limit on, credit limit on, expected state].
+     * @return array[] Label => [request limit on, credit limit on].
      */
-    public static function unprotected_states_provider(): array {
+    public static function switched_off_limits_provider(): array {
         return [
-            'request limit off, no limit at all' => [false, false, provider_limit::STATE_UNPROTECTED],
-            'request limit off, credit limit only' => [false, true, provider_limit::STATE_CREDIT_ONLY],
+            'request limit off, no limit at all' => [false, false],
+            'request limit off, credit limit only' => [false, true],
         ];
     }
 
     /**
-     * An unconfigured site must not error: the plugin never refuses a call for lack of a limit.
+     * The plugin never refuses a call because of how the limit is set in Moodle: the service decides.
      *
-     * @dataProvider unprotected_states_provider
+     * @dataProvider switched_off_limits_provider
      * @param bool $request Whether the request limit is on.
      * @param bool $credit Whether the credit limit is on.
-     * @param string $state State the provider must report for the scenario.
      */
-    public function test_call_is_not_refused_when_no_request_limit_is_configured(
-        bool $request,
-        bool $credit,
-        string $state
-    ): void {
+    public function test_call_is_not_refused_when_the_limit_is_switched_off_in_moodle(bool $request, bool $credit): void {
         $this->resetAfterTest();
         $helper = $this->load_helper();
         $fixture = $this->create_fixture();
         $this->set_limits($request, $credit);
-        $this->assertSame($state, provider_limit::get_state()['state']);
+        $this->assertSame(provider_limit::STATE_PROTECTED, provider_limit::get_state()['state']);
         $this->setUser($fixture->student);
 
         $result = $helper::execute($fixture->cmid);
@@ -159,9 +154,9 @@ final class external_ai_helper_request_limit_test extends \externallib_advanced_
     }
 
     /**
-     * With no limit in force every authorized call reaches the provider, with no local counter.
+     * Every authorized call reaches the provider: the plugin has no counter and the service refuses the excess.
      */
-    public function test_every_authorized_call_reaches_the_provider_when_no_limit_is_in_force(): void {
+    public function test_every_authorized_call_reaches_the_provider(): void {
         $this->resetAfterTest();
         $helper = $this->load_helper();
         $fixture = $this->create_fixture();
