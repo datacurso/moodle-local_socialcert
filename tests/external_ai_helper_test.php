@@ -422,12 +422,16 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $curl->enqueue('{"reply": "ok"}');
         \curl::mock_response(json_encode(['is_for_eu' => false]));
         $client = new class ($curl) extends \aiprovider_datacurso\httpclient\ai_services_api {
+            /** @var \curl Transport double. */
+            private \curl $curl;
+
             /**
              * Keeps the transport double.
              *
              * @param \curl $curl Transport double.
              */
-            public function __construct(private \curl $curl) {
+            public function __construct(\curl $curl) {
+                $this->curl = $curl;
                 parent::__construct(null, 'https://example.invalid', 'https://example.invalid');
             }
 
