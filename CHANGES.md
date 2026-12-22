@@ -1,3 +1,22 @@
+## [Unreleased]
+
+
+## [1.1.12] - 2026-12-18
+
+Request limit v2, privacy fixes and clearer messages when the AI usage limit is reached. The AI provider now words the refusals in plain language and tells the moment to try again as "today at 9:03 PM", "tomorrow at 8:00 AM" or "on Monday 21 December at 8:00 AM", in the time zone and language of the user, without the year.
+
+### 🐞 Fixed
+
+- The privacy declaration of the Datacurso AI service matches what is sent: it no longer says that the time zone is sent (the AI Provider adds it only on routes this plugin does not use) and it declares the user language and the chosen social network, in every language pack (`tests/external_ai_helper_test.php`)
+
+### 🔧 Changed
+
+- The refusal of an unavailable request counter reaches the panel under the code `request_limit_unavailable` (the provider raises it as a generic HTTP error), so the learner sees the provider message instead of the generic error (`external_ai_helper_test::test_request_counter_unavailable_reaches_the_panel_with_its_code_and_message`)
+- The assistant panel shows the message of the AI Provider as it comes for the refusals of the request limit it did not list before: license over its site limit, request counter unavailable and signature not accepted. Before, the learner saw the generic error.
+- The request limit is no longer counted in Moodle: the Datacurso services count it in one single counter and the plugin only reads the limit the provider registers (`provider_limit::get_request_limit()`), so the security check and the settings notice keep working with the provider that removes the local counter.
+- The AI assistant relies on the request limit of the Datacurso AI Provider, which is now on by default with a documented value of 5 requests per user per hour (SOCIALCERT-SEC-002-RESIDUAL-002). A site that never configured the limit does not get an error: the default applies, and an administrator can change it or turn it off on the provider settings page of this plugin. The settings notice and the security check only inform and never block the assistant; their texts and the README state the default. New tests cover that an unconfigured site is not refused and that request N+1 of one user is refused before the AI client is contacted, with the retry time (`tests/external_ai_helper_request_limit_test.php`)
+- SOCIALCERT-PRIV-002: the privacy reason no longer says that the plugin stores no personal data without qualification; it states that nothing is stored in the site database and that the pseudonym used by the Datacurso AI Provider is sent to the external service. The declaration of the Datacurso AI service and of its user identifier now state that this is the same pseudonym the Datacurso AI Provider uses for every Datacurso AI plugin and that access and erasure requests identify the user through it. Translated in the seven language packs (`tests/privacy_provider_test.php`)
+
 ## [1.1.11] - 2026-12-01
 
 **Compatibility note:** This version is compatible only with **Moodle 4.5**.

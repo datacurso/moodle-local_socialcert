@@ -100,6 +100,8 @@ final class plugin_compliance_test extends \advanced_testcase {
         // Assistant on, provider limit off: red, with the warning text and the way to the provider.
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         set_config('ratelimit_local_socialcert_enable', 0, 'aiprovider_datacurso');
+        // The request limit is on by default, so the site turns it off on purpose.
+        $this->set_request_limit(0);
         $html = $setting->output_html('');
         $this->assertStringContainsString('alert-danger', $html, 'Limit off: a red alert.');
         $this->assertStringContainsString(get_string('providerlimit_missing_title', 'local_socialcert'), $html);

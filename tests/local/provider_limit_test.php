@@ -106,20 +106,24 @@ final class provider_limit_test extends \advanced_testcase {
     }
 
     /**
-     * Nothing stored at all counts as disabled.
+     * Nothing stored at all counts as the documented default, which is on: 5 requests per hour.
      */
-    public function test_request_limit_is_null_when_nothing_is_stored(): void {
+    public function test_request_limit_is_the_default_when_nothing_is_stored(): void {
         unset_config('ratelimit_local_socialcert_requests_enable', 'aiprovider_datacurso');
+        unset_config('ratelimit_local_socialcert_requests_limit', 'aiprovider_datacurso');
+        unset_config('ratelimit_local_socialcert_requests_window', 'aiprovider_datacurso');
 
-        $this->assertNull(provider_limit::get_request_limit());
+        $this->assertSame(['limit' => 5, 'windowseconds' => HOURSECS], provider_limit::get_request_limit());
     }
 
     /**
-     * The request limit and the credit limit are independent: a credit limit alone is not a request limit.
+     * The request limit and the credit limit are independent: a credit limit does not change the request limit, and
+     * an explicit off of the request limit stays off.
      */
-    public function test_credit_limit_alone_is_not_a_request_limit(): void {
+    public function test_credit_limit_does_not_change_the_request_limit(): void {
         set_config('ratelimit_local_socialcert_enable', 1, 'aiprovider_datacurso');
         set_config('ratelimit_local_socialcert_limit', 3, 'aiprovider_datacurso');
+        set_config('ratelimit_local_socialcert_requests_enable', 0, 'aiprovider_datacurso');
 
         $this->assertNull(provider_limit::get_request_limit());
         $this->assertNotNull(provider_limit::get());

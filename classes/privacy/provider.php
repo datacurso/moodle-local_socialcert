@@ -66,6 +66,8 @@ class provider implements
                 'coursename' => 'privacy:metadata:aiservice:coursename',
                 'organizationname' => 'privacy:metadata:aiservice:organizationname',
                 'userid' => 'privacy:metadata:aiservice:userid',
+                'lang' => 'privacy:metadata:aiservice:lang',
+                'socialmedia' => 'privacy:metadata:aiservice:socialmedia',
                 'sitedata' => 'privacy:metadata:aiservice:sitedata',
             ],
             'privacy:metadata:aiservice'
