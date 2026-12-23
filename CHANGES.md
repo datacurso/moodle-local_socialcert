@@ -1,16 +1,13 @@
-## [Unreleased]
+## [1.1.12] - 2026-12-23
 
-### 🐞 Fixed
-
-- The settings notice, the security check, the description of the assistant switch and the README no longer say that the request limit can be turned off or that it is counted in Moodle (SOCIALCERT-SEC-002-RESIDUAL-002). The AI service keeps its default of 5 requests per user per hour in force when the limit is switched off or loosened in Moodle, and the notice and the check now name the limit that really applies. With a Datacurso AI Provider earlier than 1.10.3 they ask to update it. In the seven language packs (`tests/local/provider_limit_test.php`, `tests/check/providerratelimit_test.php`, `tests/plugin_compliance_test.php`)
-- The privacy declaration of the Datacurso AI service states the periods the services apply and that the Datacurso AI Provider erases and exports the records through the Privacy API (SOCIALCERT-PRIV-002-RESIDUAL-001). It no longer gives a period for the logs of the language model provider, which cannot be verified. In the seven language packs (`tests/privacy_provider_test.php`)
-
-## [1.1.12] - 2026-12-18
+**Compatibility note:** This version is compatible only with **Moodle 4.5**.
 
 Request limit v2, privacy fixes and clearer messages when the AI usage limit is reached. The AI provider now words the refusals in plain language and tells the moment to try again as "today at 9:03 PM", "tomorrow at 8:00 AM" or "on Monday 21 December at 8:00 AM", in the time zone and language of the user, without the year.
 
 ### 🐞 Fixed
 
+- The settings notice, the security check, the description of the assistant switch and the README no longer say that the request limit can be turned off or that it is counted in Moodle (SOCIALCERT-SEC-002-RESIDUAL-002). The AI service keeps its default of 5 requests per user per hour in force when the limit is switched off or loosened in Moodle, and the notice and the check now name the limit that really applies. With a Datacurso AI Provider earlier than 1.10.3 they ask to update it. In the seven language packs (`tests/local/provider_limit_test.php`, `tests/check/providerratelimit_test.php`, `tests/plugin_compliance_test.php`)
+- The privacy declaration of the Datacurso AI service states the periods the services apply and that the Datacurso AI Provider erases and exports the records through the Privacy API (SOCIALCERT-PRIV-002-RESIDUAL-001). It no longer gives a period for the logs of the language model provider, which cannot be verified. In the seven language packs (`tests/privacy_provider_test.php`)
 - The privacy declaration of the Datacurso AI service matches what is sent: it no longer says that the time zone is sent (the AI Provider adds it only on routes this plugin does not use) and it declares the user language and the chosen social network, in every language pack (`tests/external_ai_helper_test.php`)
 
 ### 🔧 Changed
