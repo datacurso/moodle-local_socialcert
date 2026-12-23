@@ -23,10 +23,11 @@ use local_socialcert\local\provider_limit;
 /**
  * Security check: the AI assistant must not be able to spend credits without a usage limit.
  *
- * The plugin applies no usage limit of its own, so the check reads the per plugin limit of the
- * Datacurso AI provider. While the assistant is on it reports OK when the provider request limit is
- * on, a warning when only the credit limit is on (simultaneous requests can exceed it, because the
- * credits are counted after the AI answers) and an error when neither is on. It is listed in
+ * The plugin applies no usage limit of its own: the services enforce the request limit (5 per user per
+ * hour by default), also when it is switched off in Moodle, so the check informs and never blocks.
+ * While the assistant is on it reports OK when that limit applies. When the Datacurso AI provider is too
+ * old to have it, it reports a warning if the credit limit is on (simultaneous requests can exceed it,
+ * because the credits are counted after the AI answers) and an error if it is not. It is listed in
  * Site administration > Reports > Security checks through lib.php.
  *
  * @package    local_socialcert

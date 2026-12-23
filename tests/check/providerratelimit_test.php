@@ -27,8 +27,8 @@ require_once(__DIR__ . '/../fixtures/provider_limits.php');
  * Tests for the security check that reports the usage limit of the AI assistant.
  *
  * Since 1.1.8 the plugin applies no usage limit of its own: the limit is the per plugin limit of
- * the Datacurso AI provider, which is off until an administrator enables it. The check makes that
- * state visible in Site administration > Reports > Security checks.
+ * the Datacurso AI provider, which the services enforce even when it is switched off in Moodle. The check makes the
+ * limit that applies visible in Site administration > Reports > Security checks.
  *
  * @package    local_socialcert
  * @category   test
@@ -95,17 +95,20 @@ final class providerratelimit_test extends \advanced_testcase {
     }
 
     /**
-     * Assistant on and provider limit off: the site is spending credits without any limit.
+     * Assistant on and both limits switched off in Moodle: OK, the summary names the default the services apply.
      */
-    public function test_error_when_the_assistant_is_on_and_the_provider_limit_is_off(): void {
+    public function test_ok_with_the_default_when_the_limits_are_switched_off_in_moodle(): void {
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         $this->set_provider_limit(0);
+        // The services ignore the switch and keep applying their default.
+        $this->set_request_limit(0);
 
         $check = new providerratelimit();
         $result = $check->get_result();
 
-        $this->assertSame(result::ERROR, $result->get_status());
-        $this->assertNotEmpty($result->get_summary());
+        $this->assertSame(result::OK, $result->get_status());
+        $this->assertStringContainsString('5', $result->get_summary());
+        $this->assertStringContainsString(format_time(HOURSECS), $result->get_summary());
         $this->assertNotEmpty($result->get_details());
 
         $link = $check->get_action_link();
@@ -115,27 +118,30 @@ final class providerratelimit_test extends \advanced_testcase {
     }
 
     /**
-     * A limit that the provider cannot apply (zero credits) counts as no limit.
+     * A credit limit that the provider cannot apply (zero credits) counts as none and does not change the result.
      */
-    public function test_error_when_the_provider_limit_is_enabled_with_zero_credits(): void {
+    public function test_ok_when_the_credit_limit_is_enabled_with_zero_credits(): void {
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         $this->set_provider_limit(1, 0);
+        // The services ignore the switch and keep applying their default.
+        $this->set_request_limit(0);
 
-        $this->assertSame(result::ERROR, (new providerratelimit())->get_result()->get_status());
+        $this->assertSame(result::OK, (new providerratelimit())->get_result()->get_status());
     }
 
     /**
-     * Assistant on and only the credit limit on: simultaneous requests can exceed it, so a warning.
+     * Only the credit limit on in Moodle: OK, both the default request limit and the credit limit apply.
      */
-    public function test_warning_when_only_the_credit_limit_is_on(): void {
+    public function test_ok_when_only_the_credit_limit_is_on_in_moodle(): void {
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         $this->set_provider_limit(1, 3, 2);
         $this->set_request_limit(0);
 
         $result = (new providerratelimit())->get_result();
 
-        $this->assertSame(result::WARNING, $result->get_status());
-        $this->assertNotEmpty($result->get_summary());
+        $this->assertSame(result::OK, $result->get_status());
+        $this->assertStringContainsString(format_time(HOURSECS), $result->get_summary());
+        $this->assertStringContainsString(format_time(2 * HOURSECS), $result->get_summary());
         $this->assertNotEmpty($result->get_details());
     }
 
@@ -145,13 +151,13 @@ final class providerratelimit_test extends \advanced_testcase {
     public function test_ok_when_the_request_limit_is_on(): void {
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         $this->set_provider_limit(0);
-        $this->set_request_limit(1, 4, 30);
+        $this->set_request_limit(1, 4, 120);
 
         $result = (new providerratelimit())->get_result();
 
         $this->assertSame(result::OK, $result->get_status());
         $this->assertStringContainsString('4', $result->get_summary());
-        $this->assertStringContainsString(format_time(30 * MINSECS), $result->get_summary());
+        $this->assertStringContainsString(format_time(120 * MINSECS), $result->get_summary());
     }
 
     /**
@@ -159,25 +165,29 @@ final class providerratelimit_test extends \advanced_testcase {
      */
     public function test_ok_naming_both_limits_when_both_are_on(): void {
         set_config('aiassistant_enabled', 1, 'local_socialcert');
-        $this->set_provider_limit(1, 3, 2);
-        $this->set_request_limit(1, 4, 30);
+        $this->set_provider_limit(1, 3, 3);
+        $this->set_request_limit(1, 4, 120);
 
         $result = (new providerratelimit())->get_result();
 
         $this->assertSame(result::OK, $result->get_status());
-        $this->assertStringContainsString(format_time(2 * HOURSECS), $result->get_summary());
-        $this->assertStringContainsString(format_time(30 * MINSECS), $result->get_summary());
+        $this->assertStringContainsString(format_time(3 * HOURSECS), $result->get_summary());
+        $this->assertStringContainsString(format_time(120 * MINSECS), $result->get_summary());
     }
 
     /**
      * A site that never stored the assistant switch has it on (the plugin's own rule), so the check
-     * must not read an unset value as "off".
+     * must not read an unset value as "off": the summary names the limit.
      */
-    public function test_error_when_the_assistant_setting_was_never_stored(): void {
+    public function test_the_limit_is_named_when_the_assistant_setting_was_never_stored(): void {
         unset_config('aiassistant_enabled', 'local_socialcert');
         $this->set_provider_limit(0);
+        // The services ignore the switch and keep applying their default.
+        $this->set_request_limit(0);
 
-        $this->assertSame(result::ERROR, (new providerratelimit())->get_result()->get_status());
+        $result = (new providerratelimit())->get_result();
+        $this->assertSame(result::OK, $result->get_status());
+        $this->assertStringContainsString(format_time(HOURSECS), $result->get_summary());
     }
 
     /**
