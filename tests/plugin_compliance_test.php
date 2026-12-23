@@ -70,8 +70,57 @@ final class plugin_compliance_test extends \advanced_testcase {
     }
 
     /**
+     * A provider without the request limit is reported: red with no limit at all, amber with only the credit limit.
+     */
+    public function test_notice_asks_to_update_a_provider_without_the_request_limit(): void {
+        global $OUTPUT;
+        $this->resetAfterTest();
+
+        $context = ['assistantoff' => false, 'protected' => false, 'creditonly' => false, 'configurl' => 'https://example.com/'];
+        $html = $OUTPUT->render_from_template('local_socialcert/provider_limit_notice', $context);
+        $this->assertStringContainsString('alert-danger', $html);
+        $this->assertStringContainsString(get_string('providerlimit_missing_title', 'local_socialcert'), $html);
+        $this->assertStringContainsString(get_string('providerlimit_missing', 'local_socialcert'), $html);
+
+        $context = array_merge($context, ['creditonly' => true, 'creditlimit' => 7, 'creditwindow' => '2 hours']);
+        $html = $OUTPUT->render_from_template('local_socialcert/provider_limit_notice', $context);
+        $this->assertStringContainsString('alert-warning', $html);
+        $this->assertStringContainsString(get_string('providerlimit_creditonly_title', 'local_socialcert'), $html);
+        $this->assertStringContainsString(get_string('providerlimit_creditonly', 'local_socialcert'), $html);
+        $this->assertStringNotContainsString('alert-danger', $html);
+    }
+
+    /**
+     * No text says that the request limit can be switched off: the services enforce it. Those that name the default
+     * do so in every language pack.
+     */
+    public function test_the_limit_texts_state_the_default_in_every_language(): void {
+        $manager = get_string_manager();
+        $update = [
+            'checkproviderratelimit_error',
+            'checkproviderratelimit_creditonly',
+            'providerlimit_missing',
+            'providerlimit_creditonly',
+        ];
+        foreach (array_merge(['en'], self::LANGUAGES) as $lang) {
+            foreach (['aiassistant_enabled_desc', 'checkproviderratelimit_details', 'providerlimit_assistantoff'] as $key) {
+                $text = $manager->get_string($key, 'local_socialcert', null, $lang);
+                $this->assertMatchesRegularExpression('/\b5\b/', $text, "'{$key}' in '{$lang}' must state the default.");
+            }
+            foreach ($update as $key) {
+                $text = $manager->get_string($key, 'local_socialcert', null, $lang);
+                $this->assertStringContainsString('2.5.1', $text, "'{$key}' in '{$lang}' must ask to update the provider.");
+            }
+        }
+        $english = get_string('checkproviderratelimit_details', 'local_socialcert')
+            . get_string('aiassistant_enabled_desc', 'local_socialcert');
+        $this->assertStringNotContainsString('turn it off', $english);
+        $this->assertStringNotContainsString('change or turn off', $english);
+    }
+
+    /**
      * The settings page warns, right above the assistant switch, whether the usage limit of the
-     * provider protects the credits: red when it is off, green with the limit when it is on.
+     * provider protects the credits: green with the limit that applies, also when it is switched off in Moodle.
      *
      * @return void
      */
@@ -96,40 +145,33 @@ final class plugin_compliance_test extends \advanced_testcase {
         $setting = $this->index_settings($page)['local_socialcert/providerlimit_notice'];
         $this->assertInstanceOf(\admin_setting_description::class, $setting);
 
-        // Assistant on, provider limit off: red, with the warning text and the way to the provider.
+        // Assistant on, both limits switched off in Moodle: green, with the default the services still apply.
         set_config('aiassistant_enabled', 1, 'local_socialcert');
         provider_limits::set('ratelimit_local_socialcert_enable', 0);
+        $this->set_request_limit(0);
         $html = $setting->output_html('');
-        $this->assertStringContainsString('alert-danger', $html, 'Limit off: a red alert.');
-        $this->assertStringContainsString(get_string('providerlimit_missing_title', 'local_socialcert'), $html);
-        $this->assertStringContainsString(get_string('providerlimit_missing', 'local_socialcert'), $html);
-        $this->assertStringContainsString('/ai/provider/datacurso/admin/plugin_settings.php?component=local_socialcert', $html);
-        $this->assertStringNotContainsString('alert-success', $html);
+        $this->assertStringContainsString('alert-success', $html, 'Limit switched off in Moodle: still in force.');
+        $default = \local_socialcert\local\provider_limit::describe(['limit' => 5, 'windowseconds' => HOURSECS]);
+        $this->assertStringContainsString(get_string('providerlimit_requests_active', 'local_socialcert', $default), $html);
+        $this->assertStringContainsString('/ai/provider/datacurso/admin/plugin_settings.php', $html);
+        $this->assertStringContainsString('component=local_socialcert', $html);
+        $this->assertStringNotContainsString('alert-danger', $html);
         $this->assertStringNotContainsString('alert-warning', $html);
-        $this->assertStringNotContainsString('alert-info', $html);
 
-        // Assistant on, only the credit limit on: amber, simultaneous requests can exceed it.
-        provider_limits::set('ratelimit_local_socialcert_enable', 1);
+        // A credit limit of the provider, used by the last case.
         provider_limits::set('ratelimit_local_socialcert_limit', 7);
         provider_limits::set('ratelimit_local_socialcert_window_value', 2);
         provider_limits::set('ratelimit_local_socialcert_window_unit', 'hours');
-        $html = $setting->output_html('');
-        $this->assertStringContainsString('alert-warning', $html, 'Credit limit only: an amber alert.');
-        $this->assertStringContainsString(get_string('providerlimit_creditonly_title', 'local_socialcert'), $html);
-        $this->assertStringContainsString(get_string('providerlimit_creditonly', 'local_socialcert'), $html);
-        $this->assertStringContainsString('/ai/provider/datacurso/admin/plugin_settings.php?component=local_socialcert', $html);
-        $this->assertStringNotContainsString('alert-danger', $html);
-        $this->assertStringNotContainsString('alert-success', $html);
 
         // Assistant on, request limit on only: green, naming the request limit and its window.
         provider_limits::set('ratelimit_local_socialcert_enable', 0);
-        $this->set_request_limit(1, 4, 30, 'minutes');
+        $this->set_request_limit(1, 4, 90, 'minutes');
         $html = $setting->output_html('');
         $this->assertStringContainsString('alert-success', $html, 'Request limit on: a green alert.');
         $expectedrequests = get_string(
             'providerlimit_requests_active',
             'local_socialcert',
-            \local_socialcert\local\provider_limit::describe(['limit' => 4, 'windowseconds' => 30 * MINSECS])
+            \local_socialcert\local\provider_limit::describe(['limit' => 4, 'windowseconds' => 90 * MINSECS])
         );
         $this->assertStringContainsString($expectedrequests, $html);
         $this->assertStringNotContainsString('alert-danger', $html);

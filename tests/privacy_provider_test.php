@@ -207,6 +207,44 @@ final class privacy_provider_test extends \advanced_testcase {
     }
 
     /**
+     * SOCIALCERT-PRIV-002: the reason string does not claim that no personal data is handled while the
+     * declaration sends the user pseudonym, and it points at the external declarations.
+     */
+    public function test_reason_does_not_contradict_the_pseudonym_transmission(): void {
+        $text = strtolower(get_string('privacy:metadata', 'local_socialcert'));
+        $this->assertStringContainsString('site database', $text);
+        $this->assertStringContainsString('pseudonym', $text);
+        $this->assertStringContainsString('external', $text);
+    }
+
+    /**
+     * SOCIALCERT-PRIV-002: the declaration states that the pseudonym is the one used by the Datacurso AI
+     * Provider and that rights requests are matched through it.
+     */
+    public function test_ai_service_declares_the_shared_pseudonym_and_rights_channel(): void {
+        $summary = strtolower(get_string('privacy:metadata:aiservice', 'local_socialcert'));
+        $this->assertStringContainsString('same pseudonym', $summary);
+        $this->assertStringContainsString('ai provider', $summary);
+        $userid = strtolower(get_string('privacy:metadata:aiservice:userid', 'local_socialcert'));
+        $this->assertStringContainsString('same', $userid);
+        $this->assertStringContainsString('ai provider', $userid);
+    }
+
+    /**
+     * SOCIALCERT-PRIV-002: the declaration only states periods the services apply, and the automatic erasure and
+     * export of the AI Provider, in every language pack.
+     */
+    public function test_ai_service_declares_the_periods_the_services_apply(): void {
+        foreach (['en', 'es', 'de', 'fr', 'id', 'pt', 'ru'] as $lang) {
+            $text = get_string_manager()->get_string('privacy:metadata:aiservice', 'local_socialcert', null, $lang);
+            $this->assertMatchesRegularExpression('/\b90\b/', $text, $lang);
+            $this->assertMatchesRegularExpression('/\b400\b/', $text, $lang);
+            $this->assertDoesNotMatchRegularExpression('/\b55\b/', $text, $lang);
+        }
+        $this->assertStringContainsString('erases and exports', get_string('privacy:metadata:aiservice', 'local_socialcert'));
+    }
+
+    /**
      * Share links built with and without an expiration date.
      *
      * @return array[] Expiry timestamp passed to the builder, or null for none.

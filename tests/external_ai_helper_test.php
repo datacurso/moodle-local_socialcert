@@ -396,6 +396,103 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * The privacy declaration of the AI service matches, field by field, what really leaves the site:
+     * the body the real transport of the AI Provider posts for the request of the plugin. The
+     * transport adds the time zone only on some routes, and this one is not among them.
+     */
+    public function test_privacy_declaration_matches_the_outgoing_payload(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        set_config('organizationname', 'Buen Data', 'local_socialcert');
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        require_once(__DIR__ . '/fixtures/provider_limits.php');
+        \local_socialcert\fixtures\provider_limits::set('licensekey', 'test-license-key');
+        \core\plugininfo\aiprovider::enable_plugin('datacurso', 1);
+        $this->setUser($fixture->student);
+        $helper::execute($fixture->cmid, 'linkedin');
+        $request = $helper::$client->requests[0];
+
+        // Send the request of the plugin through the real transport, capturing what would be posted.
+        require_once($CFG->dirroot . '/ai/provider/datacurso/tests/fixtures/fake_curl.php');
+        $curl = new \aiprovider_datacurso\httpclient\fake_curl();
+        $curl->enqueue('{"reply": "ok"}');
+        \curl::mock_response(json_encode(['is_for_eu' => false]));
+        $client = new class ($curl) extends \aiprovider_datacurso\httpclient\ai_services_api {
+            /** @var \curl Transport double. */
+            private \curl $curl;
+
+            /**
+             * Keeps the transport double.
+             *
+             * @param \curl $curl Transport double.
+             */
+            public function __construct(\curl $curl) {
+                $this->curl = $curl;
+                parent::__construct(null, 'https://example.invalid', 'https://example.invalid');
+            }
+
+            #[\Override]
+            protected function create_curl(): \curl {
+                return $this->curl;
+            }
+        };
+        $client->request($request['method'], $request['path'], $request['body']);
+        $this->resetDebugging();
+        $sent = json_decode(end($curl->calls)['params'], true);
+
+        // Field of the request body => declared privacy field that covers it.
+        $declaredas = [
+            'certname' => 'certname',
+            'course' => 'coursename',
+            'org' => 'organizationname',
+            'socialmedia' => 'socialmedia',
+            'userid' => 'userid',
+            'lang' => 'lang',
+            'site_id' => 'sitedata',
+            'site_url' => 'sitedata',
+        ];
+        $this->assertEqualsCanonicalizing(array_keys($declaredas), array_keys($sent));
+
+        $declared = [];
+        $collection = \local_socialcert\privacy\provider::get_metadata(
+            new \core_privacy\local\metadata\collection('local_socialcert')
+        );
+        foreach ($collection->get_collection() as $item) {
+            if ($item->get_name() === 'datacurso_ai_service') {
+                $declared = $item->get_privacy_fields();
+            }
+        }
+        $this->assertEqualsCanonicalizing(array_values(array_unique($declaredas)), array_keys($declared));
+        foreach ($declared as $identifier) {
+            $this->assertTrue(get_string_manager()->string_exists($identifier, 'local_socialcert'), $identifier);
+        }
+    }
+
+    /**
+     * No language pack says that the time zone is sent, as the plugin never sends it.
+     */
+    public function test_no_language_declares_the_time_zone(): void {
+        global $CFG;
+
+        $files = glob($CFG->dirroot . '/local/socialcert/lang/*/local_socialcert.php');
+        $this->assertCount(7, $files);
+        foreach ($files as $file) {
+            $string = [];
+            include($file);
+            $this->assertDoesNotMatchRegularExpression(
+                '/time ?zone|zona horaria|fuseau|zeitzone|fuso|zona waktu|часов/iu',
+                $string['privacy:metadata:aiservice:sitedata'],
+                $file
+            );
+        }
+    }
+
+    /**
      * A rejection of the AI provider reaches the panel with its own localized message and code.
      *
      * The panel shows the message of the provider as is for the rate limit, because it already
@@ -418,6 +515,54 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $this->flush_debugging();
 
         $this->assert_controlled_rejection($result, 'error_ratelimit_exceeded');
+        $this->assertSame($failure->getMessage(), $result['message']);
+    }
+
+    /**
+     * A request already running reaches the panel with its code and the provider message, so the panel can show it.
+     */
+    public function test_request_in_progress_reaches_the_panel_with_its_code_and_message(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $failure = new \aiprovider_datacurso\local\request_in_progress(time() + 5);
+        $helper::$client->failure = $failure;
+
+        $result = $helper::execute($fixture->cmid);
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'error_request_in_progress');
+        $this->assertSame($failure->getMessage(), $result['message']);
+    }
+
+    /**
+     * The 503 of a request counter that could not decide reaches the panel under its own code and provider message.
+     *
+     * The provider raises it with the code of its generic HTTP error, so the plugin reports the code the panel lists.
+     */
+    public function test_request_counter_unavailable_reaches_the_panel_with_its_code_and_message(): void {
+        $this->resetAfterTest();
+        $helper = $this->load_testable_ai_helper();
+
+        $fixture = $this->create_certificate_fixture();
+        $this->issue_certificate($fixture->customcert, $fixture->student);
+        set_config('plugin_enabled_local_socialcert', '1', 'aiprovider_datacurso');
+        $this->setUser($fixture->student);
+
+        $failure = new \aiprovider_datacurso\local\request_limit_unavailable(
+            get_string('request_limit_unavailable', 'aiprovider_datacurso')
+        );
+        $helper::$client->failure = $failure;
+
+        $result = $helper::execute($fixture->cmid);
+        $this->flush_debugging();
+
+        $this->assert_controlled_rejection($result, 'request_limit_unavailable');
         $this->assertSame($failure->getMessage(), $result['message']);
     }
 
@@ -556,9 +701,10 @@ final class external_ai_helper_test extends \externallib_advanced_testcase {
         $result = ai_helper::execute($fixture->cmid);
         $this->flush_debugging();
 
-        // The provider refuses the request before any HTTP call with its own error code, so the
-        // code, not the localized text, is what proves no external call was attempted.
-        $this->assert_controlled_rejection($result, 'invalidlicensekey');
+        // In Moodle 5.x the licence belongs to the provider instance, so without one the provider counts as disabled.
+        // It refuses before any HTTP call with its own error code, so the code, not the localized text, is what
+        // proves no external call was attempted.
+        $this->assert_controlled_rejection($result, 'providerdisabled');
     }
 
     /**

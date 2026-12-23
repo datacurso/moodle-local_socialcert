@@ -65,6 +65,45 @@ final class error_code_contract_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * The refusals of the request limit of the services travel with their code and the panel shows their message.
+     *
+     * The Provider throws these codes with a message written for the learner; the panel (amd/src/actions.js) shows that
+     * message as it comes only for the codes it lists, so each one must be listed there and survive the return structure.
+     *
+     * @dataProvider provider_message_codes
+     * @param string $errorcode Error code thrown by aiprovider_datacurso.
+     */
+    public function test_request_limit_refusal_codes_reach_the_panel_and_are_shown_as_they_come(string $errorcode): void {
+        global $CFG;
+        $this->resetAfterTest();
+
+        $cleaned = external_api::clean_returnvalue(ai_helper::execute_returns(), [
+            'ok' => false,
+            'message' => 'Message of the provider',
+            'errorcode' => $errorcode,
+        ]);
+        $this->assertSame($errorcode, $cleaned['errorcode']);
+
+        $source = file_get_contents($CFG->dirroot . '/local/socialcert/amd/src/actions.js');
+        $this->assertStringContainsString("'{$errorcode}'", $source, 'The panel must show the provider message for this code.');
+    }
+
+    /**
+     * Error codes of the Provider whose message the panel shows as it comes.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function provider_message_codes(): array {
+        return [
+            'rate limit' => ['error_ratelimit_exceeded'],
+            'request in progress' => ['error_request_in_progress'],
+            'license over its site limit' => ['request_site_limit_reached'],
+            'request counter unavailable' => ['request_limit_unavailable'],
+            'signature not accepted' => ['request_signature_invalid'],
+        ];
+    }
+
+    /**
      * MDL-CTR-002: a well formed error code is preserved by the declared return structure.
      *
      * This is the part of the contract that holds today and guards against regressions in the
