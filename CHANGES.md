@@ -1,3 +1,29 @@
+## [1.2.5-wp] - 2026-12-23
+
+**Compatibility note:** This version is compatible only with **Moodle Workplace 4.5**.
+
+Brings release 1.1.12 of the Moodle 4.5 line to Workplace 4.5, keeping the per-tenant behaviour of the earlier `-wp` releases.
+
+Request limit v2, privacy fixes and clearer messages when the AI usage limit is reached. The AI provider now words the refusals in plain language and tells the moment to try again as "today at 9:03 PM", "tomorrow at 8:00 AM" or "on Monday 21 December at 8:00 AM", in the time zone and language of the user, without the year.
+
+### 🐞 Fixed
+
+- Workplace only: the privacy declaration names the number of the tenant of the user, which the AI Provider adds to the requests to the Datacurso AI service, and the expiration date that the LinkedIn link carries when the certificate expires (SOCIALCERT-PRIV-001).
+- The description of the assistant switch and the README state the request limit that the AI service applies: 5 requests per user per hour by default, which an administrator can only make stricter (SOCIALCERT-SEC-002-RESIDUAL-002). In the seven language packs
+- The privacy declaration of the Datacurso AI service states the periods the services apply and that the Datacurso AI Provider erases and exports the records through the Privacy API (SOCIALCERT-PRIV-002-RESIDUAL-001). It no longer gives a period for the logs of the language model provider, which cannot be verified. In the seven language packs (`tests/privacy_provider_test.php`)
+- The privacy declaration of the Datacurso AI service matches what is sent: it no longer says that the time zone is sent (the AI Provider adds it only on routes this plugin does not use) and it declares the user language and the chosen social network, in every language pack (`tests/external_ai_helper_test.php`)
+
+### 🔧 Changed
+
+- The refusal of an unavailable request counter reaches the panel under the code `request_limit_unavailable` (the provider raises it as a generic HTTP error), so the learner sees the provider message instead of the generic error (`external_ai_helper_test::test_request_counter_unavailable_reaches_the_panel_with_its_code_and_message`)
+- The assistant panel shows the message of the AI Provider as it comes for the refusals of the request limit it did not list before: license over its site limit, request counter unavailable and signature not accepted. Before, the learner saw the generic error.
+- The request limit is no longer counted in Moodle: the Datacurso services count it in one single counter.
+- The AI assistant relies on the request limit of the Datacurso AI Provider, which is now on by default with a documented value of 5 requests per user per hour (SOCIALCERT-SEC-002-RESIDUAL-002). A site that never configured the limit does not get an error: the default applies, and an administrator can only make it stricter on the provider settings page of this plugin
+- SOCIALCERT-PRIV-002: the privacy reason no longer says that the plugin stores no personal data without qualification; it states that nothing is stored in the site database and that the pseudonym used by the Datacurso AI Provider is sent to the external service. The declaration of the Datacurso AI service and of its user identifier now state that this is the same pseudonym the Datacurso AI Provider uses for every Datacurso AI plugin and that access and erasure requests identify the user through it. Translated in the seven language packs (`tests/privacy_provider_test.php`)
+- Requires `aiprovider_datacurso` 2026121802, the Workplace provider release 1.10.3-wp
+
+This branch still has no settings notice nor security check about the usage limit of the AI assistant (they were never part of the Workplace line), so the changes of 1.1.12 to them do not apply.
+
 ## [1.2.4-wp] - 2026-12-01
 
 **Compatibility note:** This version is compatible only with **Moodle Workplace 4.5**.

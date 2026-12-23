@@ -42,6 +42,21 @@ final class privacy_provider_test extends \advanced_testcase {
     /** @var string Fully qualified name of the expected privacy provider. */
     private const PROVIDERCLASS = 'local_socialcert\\privacy\\provider';
 
+    /** @var string[] Parameters of the LinkedIn link that instruct LinkedIn and carry no user datum. */
+    private const LINKEDIN_INSTRUCTIONS = ['startTask'];
+
+    /** @var string[] Privacy field declared for each parameter of the LinkedIn link that carries a datum. */
+    private const LINKEDIN_PARAM_FIELDS = [
+        'name' => 'certificationname',
+        'organizationId' => 'organizationid',
+        'issueYear' => 'issuedate',
+        'issueMonth' => 'issuedate',
+        'certUrl' => 'verificationlink',
+        'certId' => 'credentialcode',
+        'expirationYear' => 'expirationdate',
+        'expirationMonth' => 'expirationdate',
+    ];
+
     /**
      * MDL-INT-011: The plugin ships a privacy provider under its own namespace.
      *
@@ -192,6 +207,111 @@ final class privacy_provider_test extends \advanced_testcase {
         $this->assertStringNotContainsString('numeric identifier', $text);
     }
 
+    /**
+     * SOCIALCERT-PRIV-002: the reason string does not claim that no personal data is handled while the
+     * declaration sends the user pseudonym, and it points at the external declarations.
+     */
+    public function test_reason_does_not_contradict_the_pseudonym_transmission(): void {
+        $text = strtolower(get_string('privacy:metadata', 'local_socialcert'));
+        $this->assertStringContainsString('site database', $text);
+        $this->assertStringContainsString('pseudonym', $text);
+        $this->assertStringContainsString('external', $text);
+    }
+
+    /**
+     * SOCIALCERT-PRIV-002: the declaration states that the pseudonym is the one used by the Datacurso AI
+     * Provider and that rights requests are matched through it.
+     */
+    public function test_ai_service_declares_the_shared_pseudonym_and_rights_channel(): void {
+        $summary = strtolower(get_string('privacy:metadata:aiservice', 'local_socialcert'));
+        $this->assertStringContainsString('same pseudonym', $summary);
+        $this->assertStringContainsString('ai provider', $summary);
+        $userid = strtolower(get_string('privacy:metadata:aiservice:userid', 'local_socialcert'));
+        $this->assertStringContainsString('same', $userid);
+        $this->assertStringContainsString('ai provider', $userid);
+    }
+
+    /**
+     * SOCIALCERT-PRIV-002: the declaration only states periods the services apply, and the automatic erasure and
+     * export of the AI Provider, in every language pack.
+     */
+    public function test_ai_service_declares_the_periods_the_services_apply(): void {
+        foreach (['en', 'es', 'de', 'fr', 'id', 'pt', 'ru'] as $lang) {
+            $text = get_string_manager()->get_string('privacy:metadata:aiservice', 'local_socialcert', null, $lang);
+            $this->assertMatchesRegularExpression('/\b90\b/', $text, $lang);
+            $this->assertMatchesRegularExpression('/\b400\b/', $text, $lang);
+            $this->assertDoesNotMatchRegularExpression('/\b55\b/', $text, $lang);
+        }
+        $this->assertStringContainsString('erases and exports', get_string('privacy:metadata:aiservice', 'local_socialcert'));
+    }
+
+    /**
+     * Share links built with and without an expiration date.
+     *
+     * @return array[] Expiry timestamp passed to the builder, or null for none.
+     */
+    public static function linkedin_share_link_provider(): array {
+        return [
+            'without expiration' => [null],
+            'with expiration' => [gmmktime(12, 0, 0, 11, 30, 2027)],
+        ];
+    }
+
+    /**
+     * SOCIALCERT-PRIV-001: every datum the LinkedIn share link carries is declared in the metadata.
+     *
+     * The link is built by the real builder and each of its parameters is matched against the
+     * declared privacy fields of the LinkedIn location, so a parameter added to the link without
+     * being declared, or without being classified here, makes this test fail.
+     *
+     * @dataProvider linkedin_share_link_provider
+     * @param int|null $expiry Expiry timestamp passed to the builder.
+     */
+    public function test_every_datum_of_the_linkedin_link_is_declared(?int $expiry): void {
+        $this->resetAfterTest();
+        $this->setTimezone('UTC', 'UTC');
+        \local_socialcert\local\tenant_config::set('organizationid', '54321', \tool_tenant\tenancy::get_tenant_id());
+
+        $url = \local_socialcert\output\linkedin_helper::build_linkedin_url(
+            'AI Fundamentals',
+            gmmktime(12, 0, 0, 6, 15, 2025),
+            'https://example.com/mod/customcert/verify_certificate.php?code=ABC1234567',
+            'ABC1234567',
+            $expiry
+        );
+        $this->assertNotNull($url, 'The share link must be built when the organization is configured.');
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
+        if ($expiry !== null) {
+            $this->assertArrayHasKey('expirationYear', $params, 'The case with expiration must exercise it.');
+        }
+
+        $declared = $this->get_privacy_field_keys(
+            $this->get_external_locations($this->get_metadata_collection()),
+            'linkedin'
+        );
+
+        foreach (array_keys($params) as $param) {
+            if (in_array($param, self::LINKEDIN_INSTRUCTIONS, true)) {
+                continue;
+            }
+            $this->assertArrayHasKey(
+                $param,
+                self::LINKEDIN_PARAM_FIELDS,
+                "The LinkedIn parameter '{$param}' is not classified: declare it in the privacy provider and map it here."
+            );
+            $field = self::LINKEDIN_PARAM_FIELDS[$param];
+            $this->assertContains(
+                $field,
+                $declared,
+                "The LinkedIn parameter '{$param}' is sent but its privacy field '{$field}' is not declared."
+            );
+            $this->assertTrue(
+                get_string_manager()->string_exists("privacy:metadata:linkedin:{$field}", 'local_socialcert'),
+                "The privacy field '{$field}' must have its language string."
+            );
+        }
+    }
 
     /**
      * Fetch the privacy metadata collection declared by the plugin.

@@ -66,6 +66,8 @@ class provider implements
                 'coursename' => 'privacy:metadata:aiservice:coursename',
                 'organizationname' => 'privacy:metadata:aiservice:organizationname',
                 'userid' => 'privacy:metadata:aiservice:userid',
+                'lang' => 'privacy:metadata:aiservice:lang',
+                'socialmedia' => 'privacy:metadata:aiservice:socialmedia',
                 'sitedata' => 'privacy:metadata:aiservice:sitedata',
             ],
             'privacy:metadata:aiservice'
@@ -77,6 +79,7 @@ class provider implements
                 'certificationname' => 'privacy:metadata:linkedin:certificationname',
                 'organizationid' => 'privacy:metadata:linkedin:organizationid',
                 'issuedate' => 'privacy:metadata:linkedin:issuedate',
+                'expirationdate' => 'privacy:metadata:linkedin:expirationdate',
                 'credentialcode' => 'privacy:metadata:linkedin:credentialcode',
                 'verificationlink' => 'privacy:metadata:linkedin:verificationlink',
             ],

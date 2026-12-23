@@ -25,13 +25,13 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_socialcert';
-$plugin->release = '1.2.4-wp';
-$plugin->version = 2026120100;
+$plugin->release = '1.2.5-wp';
+$plugin->version = 2026121802;
 $plugin->requires = 2024100700;
 $plugin->maturity = MATURITY_STABLE;
 $plugin->supported = [405, 405];
 $plugin->dependencies = [
     'mod_customcert' => 2024042212,
     'tool_tenant' => 2024110500,
-    'aiprovider_datacurso' => 2026113001,
+    'aiprovider_datacurso' => 2026121802,
 ];
