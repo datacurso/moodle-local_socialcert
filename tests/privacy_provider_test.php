@@ -270,7 +270,11 @@ final class privacy_provider_test extends \advanced_testcase {
     public function test_every_datum_of_the_linkedin_link_is_declared(?int $expiry): void {
         $this->resetAfterTest();
         $this->setTimezone('UTC', 'UTC');
-        \local_socialcert\local\tenant_config::set('organizationid', '54321', \tool_tenant\tenancy::get_tenant_id());
+        \local_socialcert\local\tenant_config::set(
+            'organizationid',
+            '54321',
+            \local_socialcert\local\tenancy::get_tenant_id()
+        );
 
         $url = \local_socialcert\output\linkedin_helper::build_linkedin_url(
             'AI Fundamentals',
