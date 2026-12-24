@@ -69,6 +69,7 @@ The plugin does not modify *Custom certificate*: it adds its own panel at the en
    * **Enable AI assistant** (`aiassistant_enabled`) — *per-tenant toggle*, enabled by default.
 
      * Shows the AI card that writes the LinkedIn post. When off, only the **Share on LinkedIn** option is shown to the users of the tenant and the AI service is never contacted.
+     * Every generation spends AI credits of the DataCurso AI Provider licence. The AI service limits each user to **5 requests per hour** for this plugin by default. The limit applies without any configuration; an administrator can only set a stricter one, on the plugin settings page of the provider.
 4. Click **Save changes**.
 
 ![Plugin settings](./_docs/images/local_socialcert_settings.png)
@@ -150,7 +151,9 @@ The plugin never publishes on behalf of the learner: it prefills the official Li
 
 4. Open LinkedIn, **paste** the message into your post, adjust it if you want, and publish.
 
-Each generation consumes credits of the DataCurso AI Provider licence. When the licence has no credits left, is not authorised, or the consumption limit has been reached, the card explains which of those happened instead of showing a generic error.
+Each generation consumes credits of the DataCurso AI Provider licence. When the licence has no credits left, is not authorised, or the usage limit of the provider has been reached, the card explains which of those happened instead of showing a generic error.
+
+The plugin itself does not count generations: that ceiling is the per plugin request limit (and credit limit) of the DataCurso AI Provider, enforced by the AI service per user. The request limit is on by default with a documented value of **5 requests per user per hour**; an administrator can only make it stricter, on the provider's plugin settings page for this plugin.
 
 ---
 
